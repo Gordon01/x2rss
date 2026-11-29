@@ -2142,6 +2142,7 @@ dependencies = [
  "toml",
  "tracing",
  "tracing-subscriber",
+ "x2rss-core",
  "x2rss-sources",
 ]
 

@@ -1,76 +1,8 @@
 use std::cmp::Reverse;
-use std::collections::HashMap;
-use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
-use x2rss_sources::{Http, Item};
 
-use crate::config::Config;
-
-/// Result of fetching one source.
-pub struct SourceResult {
-    pub name: String,
-    pub items: anyhow::Result<Vec<Item>>,
-}
-
-/// Fetches all sources (or only `only`) concurrently; per-source failures are kept in the result.
-pub async fn fetch_all(
-    config: &Config,
-    only: Option<&str>,
-    since: DateTime<Utc>,
-) -> anyhow::Result<Vec<SourceResult>> {
-    let sources: Vec<_> = config
-        .sources
-        .iter()
-        .filter(|s| only.is_none_or(|n| n == s.name))
-        .cloned()
-        .collect();
-    if let Some(n) = only.filter(|_| sources.is_empty()) {
-        anyhow::bail!("unknown source {n:?}");
-    }
-
-    let mut clients: HashMap<Option<String>, Arc<Http>> = HashMap::new();
-    let mut tasks = tokio::task::JoinSet::new();
-    let mut names = HashMap::new();
-    for (i, source) in sources.into_iter().enumerate() {
-        let proxy = source.proxy.clone().or_else(|| config.proxy.clone());
-        let http = match clients.get(&proxy) {
-            Some(h) => h.clone(),
-            None => {
-                let h = Arc::new(Http::new(proxy.as_deref())?);
-                clients.insert(proxy, h.clone());
-                h
-            }
-        };
-        let name = source.name.clone();
-        let handle = tasks.spawn(async move {
-            let items = source
-                .fetch(&http, since)
-                .await
-                .map_err(anyhow::Error::from);
-            SourceResult {
-                name: source.name,
-                items,
-            }
-        });
-        names.insert(handle.id(), (i, name));
-    }
-
-    let mut results = Vec::new();
-    while let Some(joined) = tasks.join_next_with_id().await {
-        let (i, result) = match joined {
-            Ok((id, r)) => (names[&id].0, r),
-            Err(e) => {
-                let (i, name) = names[&e.id()].clone();
-                let items = Err(anyhow::anyhow!("source task failed: {e}"));
-                (i, SourceResult { name, items })
-            }
-        };
-        results.push((i, result));
-    }
-    results.sort_by_key(|(i, _)| *i);
-    Ok(results.into_iter().map(|(_, r)| r).collect())
-}
+use crate::fetch::SourceResult;
 
 /// Prints items as a table, then per-source counts and errors.
 pub fn print_table(results: &[SourceResult], now: DateTime<Utc>) {
@@ -121,7 +53,7 @@ pub fn print_json(results: &[SourceResult]) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn age(d: chrono::TimeDelta) -> String {
+pub fn age(d: chrono::TimeDelta) -> String {
     match d.num_minutes() {
         m if m < 60 => format!("{}m", m.max(0)),
         m if m < 48 * 60 => format!("{}h", m / 60),

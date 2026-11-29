@@ -1,4 +1,5 @@
 mod config;
+mod fetch;
 mod probe;
 
 use std::path::PathBuf;
@@ -7,6 +8,7 @@ use std::process::ExitCode;
 use anyhow::Context;
 use chrono::{TimeDelta, Utc};
 use clap::{Parser, Subcommand};
+use x2rss_core::{RunStatus, Store};
 
 use crate::config::Config;
 
@@ -17,6 +19,9 @@ struct Cli {
     /// Config file; defaults to the built-in source list.
     #[arg(long, global = true)]
     config: Option<PathBuf>,
+    /// State directory; overrides the config and `$STATE_DIRECTORY`.
+    #[arg(long, global = true)]
+    state_dir: Option<PathBuf>,
     #[command(subcommand)]
     command: Command,
 }
@@ -35,7 +40,21 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Fetch sources into the database.
+    Fetch {
+        /// Only this source.
+        #[arg(long)]
+        source: Option<String>,
+        /// Look-back window; items already stored get their scores refreshed.
+        #[arg(long, default_value = "48h", value_parser = parse_window)]
+        since: TimeDelta,
+    },
+    /// Show the status of recent source runs.
+    Sources,
 }
+
+/// Exit code when some sources failed but others succeeded.
+const EXIT_PARTIAL: u8 = 2;
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -56,6 +75,13 @@ async fn main() -> ExitCode {
 
 async fn run(cli: Cli) -> anyhow::Result<ExitCode> {
     let config = Config::load(cli.config.as_deref())?;
+    let open_store = || -> anyhow::Result<Store> {
+        let dir = config.state_dir(cli.state_dir.as_deref());
+        std::fs::create_dir_all(&dir).with_context(|| format!("creating {}", dir.display()))?;
+        let path = dir.join("state.db");
+        Store::open(&path).with_context(|| format!("opening {}", path.display()))
+    };
+
     match cli.command {
         Command::Probe {
             source,
@@ -63,19 +89,82 @@ async fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             json,
         } => {
             let now = Utc::now();
-            let results = probe::fetch_all(&config, source.as_deref(), now - since).await?;
+            let outcome =
+                fetch::fetch_all(&config, source.as_deref(), now - since, Vec::new()).await?;
             if json {
-                probe::print_json(&results)?;
+                probe::print_json(&outcome.results)?;
             } else {
-                probe::print_table(&results, now);
+                probe::print_table(&outcome.results, now);
             }
-            let failed = results.iter().any(|r| r.items.is_err());
-            Ok(if failed {
-                ExitCode::from(2)
-            } else {
-                ExitCode::SUCCESS
-            })
+            Ok(exit_code(&outcome.results))
         }
+        Command::Fetch { source, since } => {
+            let mut store = open_store()?;
+            let now = Utc::now();
+            let outcome = fetch::fetch_all(
+                &config,
+                source.as_deref(),
+                now - since,
+                store.http_validators()?,
+            )
+            .await?;
+            for r in &outcome.results {
+                let status = match &r.items {
+                    Ok(items) => {
+                        let new_items = store.record_items(&r.name, items, r.finished_at)?;
+                        println!(
+                            "{:20} {:>4} fetched {:>4} new",
+                            r.name,
+                            items.len(),
+                            new_items
+                        );
+                        RunStatus::Ok {
+                            fetched: items.len(),
+                            new_items,
+                        }
+                    }
+                    Err(e) => {
+                        println!("{:20} ERROR {e:#}", r.name);
+                        RunStatus::Failed(format!("{e:#}"))
+                    }
+                };
+                store.record_run(&r.name, r.started_at, r.finished_at, &status)?;
+            }
+            store.save_http_validators(&outcome.validators)?;
+            println!("{:20} {:>4} items stored", "total", store.item_count()?);
+            Ok(exit_code(&outcome.results))
+        }
+        Command::Sources => {
+            let store = open_store()?;
+            let now = Utc::now();
+            let status = store.source_status()?;
+            println!(
+                "{:20} {:>6}  {:>8}  {:>8}  error",
+                "source", "items", "last ok", "failures"
+            );
+            for s in &config.sources {
+                match status.iter().find(|st| st.source == s.name) {
+                    Some(st) => println!(
+                        "{:20} {:>6}  {:>8}  {:>8}  {}",
+                        st.source,
+                        st.items,
+                        st.last_ok.map_or("never".into(), |t| probe::age(now - t)),
+                        st.failures,
+                        st.last_error.as_deref().unwrap_or(""),
+                    ),
+                    None => println!("{:20} {:>6}  {:>8}  {:>8}", s.name, 0, "never", 0),
+                }
+            }
+            Ok(ExitCode::SUCCESS)
+        }
+    }
+}
+
+fn exit_code(results: &[fetch::SourceResult]) -> ExitCode {
+    if results.iter().any(|r| r.items.is_err()) {
+        ExitCode::from(EXIT_PARTIAL)
+    } else {
+        ExitCode::SUCCESS
     }
 }
 

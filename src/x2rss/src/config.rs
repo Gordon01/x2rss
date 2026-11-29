@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use anyhow::Context;
 use serde::Deserialize;
@@ -10,6 +10,8 @@ const DEFAULT_SOURCES: &str = include_str!("../../../config/sources.toml");
 /// x2rss configuration file.
 #[derive(Debug, Deserialize)]
 pub struct Config {
+    /// Directory for the database; see [`Config::state_dir`].
+    state_dir: Option<PathBuf>,
     /// Proxy for all sources unless a source sets its own.
     pub proxy: Option<String>,
     pub sources: Vec<SourceConfig>,
@@ -32,6 +34,16 @@ impl Config {
             anyhow::bail!("duplicate source name {:?}", w[0]);
         }
         Ok(config)
+    }
+
+    /// State directory: `override_dir`, else the config value, else systemd's
+    /// `$STATE_DIRECTORY`, else `./x2rss-state`.
+    pub fn state_dir(&self, override_dir: Option<&Path>) -> PathBuf {
+        override_dir
+            .map(Path::to_owned)
+            .or_else(|| self.state_dir.clone())
+            .or_else(|| std::env::var_os("STATE_DIRECTORY").map(PathBuf::from))
+            .unwrap_or_else(|| PathBuf::from("x2rss-state"))
     }
 }
 
