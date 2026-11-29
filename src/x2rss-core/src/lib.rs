@@ -1,6 +1,8 @@
 //! Storage and digest pipeline for x2rss.
 
 mod canonical;
+pub mod classify;
+pub mod llm;
 mod store;
 
 pub use canonical::canonical_url;

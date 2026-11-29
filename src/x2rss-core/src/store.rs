@@ -5,6 +5,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use x2rss_sources::{Item, Validators};
 
 use crate::canonical_url;
+use crate::classify::{Candidate, Classification};
 
 /// Storage errors.
 #[derive(Debug, thiserror::Error)]
@@ -16,7 +17,8 @@ pub enum Error {
 }
 
 /// Ordered schema migrations; index + 1 is the resulting `user_version`.
-const MIGRATIONS: &[&str] = &[r#"
+const MIGRATIONS: &[&str] = &[
+    r#"
 CREATE TABLE items (
     id INTEGER PRIMARY KEY,
     canonical_url TEXT NOT NULL UNIQUE,
@@ -57,7 +59,17 @@ CREATE TABLE http_cache (
     etag TEXT,
     last_modified TEXT
 );
-"#];
+"#,
+    r#"
+CREATE TABLE classifications (
+    item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+    model TEXT NOT NULL,
+    topics TEXT NOT NULL,
+    interest INTEGER NOT NULL,
+    classified_at TEXT NOT NULL
+);
+"#,
+];
 
 /// Outcome of one source fetch, for [`Store::record_run`].
 #[derive(Debug, Clone)]
@@ -258,6 +270,68 @@ impl Store {
         Ok(())
     }
 
+    /// Returns unclassified items first seen at or after `since`: hinted first, then by score.
+    pub fn classification_candidates(
+        &self,
+        since: DateTime<Utc>,
+        limit: usize,
+    ) -> Result<Vec<Candidate>, Error> {
+        let mut stmt = self.conn.prepare(
+            "SELECT i.id, i.title, i.excerpt, group_concat(o.source, ','), max(o.topic_hint), max(o.score)
+             FROM items i JOIN observations o ON o.item_id = i.id
+             WHERE i.first_seen >= ?1
+               AND NOT EXISTS (SELECT 1 FROM classifications c WHERE c.item_id = i.id)
+             GROUP BY i.id
+             ORDER BY max(o.topic_hint) IS NOT NULL DESC, max(o.score) DESC, i.id
+             LIMIT ?2",
+        )?;
+        let rows = stmt.query_map(params![since, limit as i64], |r| {
+            let sources: String = r.get(3)?;
+            Ok(Candidate {
+                item_id: r.get(0)?,
+                title: r.get(1)?,
+                excerpt: r.get(2)?,
+                sources: sources.split(',').map(str::to_owned).collect(),
+                topic_hint: r.get(4)?,
+                score: r.get::<_, Option<i64>>(5)?.map(|s| s.max(0) as u64),
+            })
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// Number of unclassified items first seen at or after `since`.
+    pub fn unclassified_count(&self, since: DateTime<Utc>) -> Result<u64, Error> {
+        let n: i64 = self.conn.query_row(
+            "SELECT COUNT(*) FROM items i WHERE i.first_seen >= ?1
+               AND NOT EXISTS (SELECT 1 FROM classifications c WHERE c.item_id = i.id)",
+            [since],
+            |r| r.get(0),
+        )?;
+        Ok(n.max(0) as u64)
+    }
+
+    /// Stores the classification of an item, replacing an earlier one.
+    pub fn save_classification(
+        &self,
+        item_id: i64,
+        model: &str,
+        c: &Classification,
+        now: DateTime<Utc>,
+    ) -> Result<(), Error> {
+        self.conn.execute(
+            "INSERT OR REPLACE INTO classifications (item_id, model, topics, interest, classified_at)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![
+                item_id,
+                model,
+                serde_json::to_string(&c.topics).expect("topics serialize"),
+                c.interest,
+                now
+            ],
+        )?;
+        Ok(())
+    }
+
     /// Number of distinct stored items.
     pub fn item_count(&self) -> Result<u64, Error> {
         Ok(self
@@ -356,6 +430,59 @@ mod tests {
         assert_eq!(st[0].last_ok, Some(t(1)));
         assert_eq!(st[1].failures, 0);
         assert_eq!(st[1].last_error, None);
+    }
+
+    #[test]
+    fn selects_and_saves_classifications() {
+        let mut s = Store::open_in_memory().unwrap();
+        let now = Utc::now();
+        let mut hinted = item("lwn", "l", "https://lwn.net/1", 0);
+        hinted.score = None;
+        hinted.topic_hint = Some("linux".into());
+        s.record_items(
+            "hn",
+            &[
+                item("hn", "1", "https://a.dev/x", 5),
+                item("hn", "2", "https://b.dev/y", 50),
+            ],
+            now,
+        )
+        .unwrap();
+        s.record_items(
+            "lobsters",
+            &[item("lobsters", "q", "https://a.dev/x/", 9)],
+            now,
+        )
+        .unwrap();
+        s.record_items("lwn", &[hinted], now).unwrap();
+
+        let c = s
+            .classification_candidates(now - TimeDelta::hours(1), 10)
+            .unwrap();
+        let titles: Vec<_> = c.iter().map(|c| c.title.as_str()).collect();
+        assert_eq!(titles, ["title l", "title 2", "title 1"]);
+        assert_eq!(c[0].topic_hint.as_deref(), Some("linux"));
+        assert_eq!(c[2].sources, ["hn", "lobsters"]);
+        assert_eq!(c[2].score, Some(9));
+        assert!(
+            s.classification_candidates(now + TimeDelta::hours(1), 10)
+                .unwrap()
+                .is_empty()
+        );
+
+        let verdict = Classification {
+            topics: vec!["linux".into()],
+            interest: 7,
+        };
+        s.save_classification(c[0].item_id, "m", &verdict, now)
+            .unwrap();
+        assert_eq!(s.unclassified_count(now - TimeDelta::hours(1)).unwrap(), 2);
+        assert_eq!(
+            s.classification_candidates(now - TimeDelta::hours(1), 1)
+                .unwrap()[0]
+                .title,
+            "title 2"
+        );
     }
 
     #[test]
