@@ -12,10 +12,7 @@
           "-p"
           "x2rss"
         ];
-        cargoTestFlags = [
-          "-p"
-          "x2rss"
-        ];
+        cargoTestFlags = [ "--workspace" ];
 
         meta = {
           description = "Convert X feeds to RSS";
