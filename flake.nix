@@ -1,5 +1,5 @@
 {
-  description = "Convert X feeds to RSS";
+  description = "Daily per-topic RSS digests of tech news";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";

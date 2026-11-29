@@ -15,7 +15,7 @@
         cargoTestFlags = [ "--workspace" ];
 
         meta = {
-          description = "Convert X feeds to RSS";
+          description = "Daily per-topic RSS digests of tech news";
           mainProgram = "x2rss";
           platforms = pkgs.lib.platforms.unix;
         };
