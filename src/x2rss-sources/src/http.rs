@@ -14,7 +14,7 @@ const RETRY_DELAY: Duration = Duration::from_secs(5);
 
 fn is_transient(e: &Error) -> bool {
     match e {
-        Error::Http(e) => e.is_timeout() || e.is_connect() || e.is_body(),
+        Error::Http(e) => e.is_timeout() || e.is_connect() || e.is_request() || e.is_body(),
         Error::Status { status, .. } => *status >= 500,
         _ => false,
     }
