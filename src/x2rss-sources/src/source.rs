@@ -3,7 +3,9 @@ use std::collections::BTreeMap;
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 
-use crate::{Bluesky, Error, HackerNews, Http, Item, Lobsters};
+use reqwest::Url;
+
+use crate::{Bluesky, Error, HackerNews, Http, Item, Lobsters, Mastodon};
 
 /// Configuration of one source instance, as read from the x2rss config file.
 #[derive(Debug, Clone, Deserialize)]
@@ -35,6 +37,17 @@ pub enum SourceKind {
         #[serde(default = "default_bsky_min_score")]
         min_score: u64,
     },
+    Mastodon {
+        /// Instance origin, e.g. `https://fosstodon.org`.
+        instance: String,
+        tags: Vec<String>,
+        #[serde(default = "default_mastodon_min_score")]
+        min_score: u64,
+    },
+}
+
+fn default_mastodon_min_score() -> u64 {
+    2
 }
 
 fn default_hn_min_score() -> u64 {
@@ -63,6 +76,17 @@ impl SourceConfig {
                     .fetch(http, since)
                     .await?
             }
+            SourceKind::Mastodon {
+                instance,
+                tags,
+                min_score,
+            } => {
+                let instance = Url::parse(instance)
+                    .map_err(|_| Error::Config(format!("invalid instance URL {instance:?}")))?;
+                Mastodon::new(name, instance, tags.clone(), *min_score)
+                    .fetch(http, since)
+                    .await?
+            }
         };
         if let Some(topic) = &self.topic {
             for item in items.iter_mut().filter(|i| i.topic_hint.is_none()) {
@@ -82,7 +106,8 @@ mod tests {
         let json = r#"[
             {"name": "hn", "kind": "hackernews"},
             {"name": "lob", "kind": "lobsters", "proxy": "socks5h://p:1", "tag_topics": {"rust": "rust"}},
-            {"name": "bsky-rust", "kind": "bluesky", "topic": "rust", "queries": ["rustlang"]}
+            {"name": "bsky-rust", "kind": "bluesky", "topic": "rust", "queries": ["rustlang"]},
+            {"name": "fosstodon", "kind": "mastodon", "instance": "https://fosstodon.org", "tags": ["rust"]}
         ]"#;
         let s: Vec<SourceConfig> = serde_json::from_str(json).unwrap();
         assert!(matches!(

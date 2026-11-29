@@ -1,0 +1,120 @@
+[
+ {
+  "id": "117698521432011561",
+  "created_at": "2026-11-29T07:21:51.053Z",
+  "language": "en",
+  "url": "https://pleroma.envs.net/objects/588ff4d5-2dc5-4ccd-ac9f-72f09798ca32",
+  "uri": "https://pleroma.envs.net/objects/588ff4d5-2dc5-4ccd-ac9f-72f09798ca32",
+  "content": "<p><strong>vcopy v0.4.0 is out</strong></p><p>Faster large-file copies and more reliable locking on Windows.</p><p><strong>What changed:</strong></p><ul><li>Parallel read/write pipeline for files ≥ 2 MiB, keeping smaller files on a lightweight direct path</li><li>Improved Windows locking so concurrent runs detect active backups and auto-clean lock files on exit or crash</li><li>Automated GitHub release notes from <code>CHANGELOG.md</code></li></ul><p>Zero-dependency, link-free versioned backups in Rust. <a href=\"https://github.com/SamiLehtinen/vcopy\" rel=\"nofollow noopener\" target=\"_blank\">https://github.com/SamiLehtinen/vcopy</a></p><p><a class=\"hashtag\" href=\"https://pleroma.envs.net/tag/linux\" rel=\"nofollow noopener\" target=\"_blank\">#Linux</a> <a class=\"hashtag\" href=\"https://pleroma.envs.net/tag/rust\" rel=\"nofollow noopener\" target=\"_blank\">#Rust</a> <a class=\"hashtag\" href=\"https://pleroma.envs.net/tag/sysadmin\" rel=\"nofollow noopener\" target=\"_blank\">#SysAdmin</a> <a class=\"hashtag\" href=\"https://pleroma.envs.net/tag/backup\" rel=\"nofollow noopener\" target=\"_blank\">#Backup</a> <a class=\"hashtag\" href=\"https://pleroma.envs.net/tag/opensource\" rel=\"nofollow noopener\" target=\"_blank\">#OpenSource</a></p>",
+  "account": {
+   "acct": "sl@pleroma.envs.net",
+   "username": "sl",
+   "display_name": "Sami Lehtinen",
+   "url": "https://pleroma.envs.net/users/sl"
+  },
+  "favourites_count": 0,
+  "reblogs_count": 0,
+  "replies_count": 0,
+  "tags": [
+   {
+    "name": "backup"
+   },
+   {
+    "name": "linux"
+   },
+   {
+    "name": "opensource"
+   },
+   {
+    "name": "rust"
+   },
+   {
+    "name": "sysadmin"
+   }
+  ],
+  "card": {
+   "url": "https://github.com/SamiLehtinen/vcopy",
+   "title": "GitHub - SamiLehtinen/vcopy: Zero-link, directly browseable file sync with snapshot history. Dependency-free Rust CLI for exFAT, FAT32, NTFS, ext4 and APFS.",
+   "description": "Zero-link, directly browseable file sync with snapshot history. Dependency-free Rust CLI for exFAT, FAT32, NTFS, ext4 and APFS. - SamiLehtinen/vcopy",
+   "type": "link"
+  },
+  "reblog": null,
+  "spoiler_text": "",
+  "sensitive": false
+ },
+ {
+  "id": "117701945560701606",
+  "created_at": "2026-11-29T21:52:39.000Z",
+  "language": "en",
+  "url": "https://mastodon.social/@beyondthecode/117701945555261097",
+  "uri": "https://mastodon.social/ap/users/116435778752245270/statuses/117701945555261097",
+  "content": "<p>Sponsor: 🎮 ClanNode, a home for your whole clan: game server hosting for 49 games, with a 24 hour free trial on every plan.</p><p>• Minecraft, Valheim, Rust, Palworld, CS2 and more<br>• Plans from €4.99/month, or build your own<br>• Ryzen 9, NVMe and DDoS protection in Poland or France<br>• Mods, backups and version switching in one panel</p><p>🔗 <a href=\"https://clannode.com\" rel=\"nofollow noopener\" translate=\"no\" target=\"_blank\"><span class=\"invisible\">https://</span><span class=\"\">clannode.com</span><span class=\"invisible\"></span></a></p><p><a href=\"https://mastodon.social/tags/GameServer\" class=\"mention hashtag\" rel=\"nofollow noopener\" target=\"_blank\">#<span>GameServer</span></a> <a href=\"https://mastodon.social/tags/Gaming\" class=\"mention hashtag\" rel=\"nofollow noopener\" target=\"_blank\">#<span>Gaming</span></a> <a href=\"https://mastodon.social/tags/Minecraft\" class=\"mention hashtag\" rel=\"nofollow noopener\" target=\"_blank\">#<span>Minecraft</span></a> <a href=\"https://mastodon.social/tags/Valheim\" class=\"mention hashtag\" rel=\"nofollow noopener\" target=\"_blank\">#<span>Valheim</span></a> <a href=\"https://mastodon.social/tags/Rust\" class=\"mention hashtag\" rel=\"nofollow noopener\" target=\"_blank\">#<span>Rust</span></a></p>",
+  "account": {
+   "acct": "beyondthecode@mastodon.social",
+   "username": "beyondthecode",
+   "display_name": "Vlad 😈",
+   "url": "https://mastodon.social/@beyondthecode"
+  },
+  "favourites_count": 0,
+  "reblogs_count": 1,
+  "replies_count": 0,
+  "tags": [
+   {
+    "name": "gameserver"
+   },
+   {
+    "name": "gaming"
+   },
+   {
+    "name": "minecraft"
+   },
+   {
+    "name": "valheim"
+   },
+   {
+    "name": "rust"
+   }
+  ],
+  "card": null,
+  "reblog": null,
+  "spoiler_text": "",
+  "sensitive": false
+ },
+ {
+  "id": "117701747533681145",
+  "created_at": "2026-11-29T21:02:17.000Z",
+  "language": "ru",
+  "url": "https://zhub.link/@habr/117701747503985474",
+  "uri": "https://zhub.link/users/habr/statuses/117701747503985474",
+  "content": "<p>Проект выходного дня: ультимативно эффективный PNG-компрессор</p><p>Очень амбициозная идея сделать за выходные PNG-компрессор, который будет лучше и быстрее всех существующих.</p><p><a href=\"https://habr.com/ru/articles/1113796/\" rel=\"nofollow noopener\" translate=\"no\" target=\"_blank\"><span class=\"invisible\">https://</span><span class=\"\">habr.com/ru/articles/1113796/</span><span class=\"invisible\"></span></a></p><p><a href=\"https://zhub.link/tags/pillow\" class=\"mention hashtag\" rel=\"nofollow noopener\" target=\"_blank\">#<span>pillow</span></a> <a href=\"https://zhub.link/tags/zlib\" class=\"mention hashtag\" rel=\"nofollow noopener\" target=\"_blank\">#<span>zlib</span></a> <a href=\"https://zhub.link/tags/rust\" class=\"mention hashtag\" rel=\"nofollow noopener\" target=\"_blank\">#<span>rust</span></a></p>",
+  "account": {
+   "acct": "habr@zhub.link",
+   "username": "habr",
+   "display_name": "Habr",
+   "url": "https://zhub.link/@habr"
+  },
+  "favourites_count": 0,
+  "reblogs_count": 0,
+  "replies_count": 0,
+  "tags": [
+   {
+    "name": "rust"
+   },
+   {
+    "name": "zlib"
+   },
+   {
+    "name": "pillow"
+   }
+  ],
+  "card": {
+   "url": "https://habr.com/ru/articles/1113796/",
+   "title": "Проект выходного дня: ультимативно эффективный PNG-компрессор",
+   "description": "На этой неделе у меня осталось больше половины 7-дневного лимита в Codex и я решил проверить, смогу ли я быстро и не сильно вдаваясь в подробности написать что-то полезное, а заодно проверить одну...",
+   "type": "link"
+  },
+  "reblog": null,
+  "spoiler_text": "",
+  "sensitive": false
+ }
+]

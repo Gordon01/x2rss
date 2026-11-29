@@ -1,6 +1,9 @@
 /// Errors returned by sources.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// Invalid source configuration.
+    #[error("invalid configuration: {0}")]
+    Config(String),
     /// The proxy URL is invalid.
     #[error("invalid proxy URL {0:?}")]
     Proxy(String),

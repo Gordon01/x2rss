@@ -59,6 +59,18 @@ fn collapse_whitespace(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// Splits an HTML fragment into plain-text lines at paragraph and line breaks.
+pub(crate) fn html_lines(html: &str) -> Vec<String> {
+    let mut s = html.to_owned();
+    for br in ["</p>", "<br>", "<br/>", "<br />", "</li>"] {
+        s = s.replace(br, "\n");
+    }
+    s.lines()
+        .map(strip_html)
+        .filter(|l| !l.is_empty())
+        .collect()
+}
+
 /// Truncates to at most `max` characters, appending `…` if cut.
 pub(crate) fn truncate(s: &str, max: usize) -> String {
     match s.char_indices().nth(max) {
@@ -78,6 +90,14 @@ mod tests {
             "Hi & bye x's ' &unknown;"
         );
         assert_eq!(strip_html("a & b"), "a & b");
+    }
+
+    #[test]
+    fn splits_html_lines() {
+        assert_eq!(
+            html_lines("<p>One</p><p>Two<br>Three</p><ul><li>a</li></ul>"),
+            ["One", "Two", "Three", "a"]
+        );
     }
 
     #[test]

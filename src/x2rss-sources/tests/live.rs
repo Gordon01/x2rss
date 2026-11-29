@@ -1,7 +1,7 @@
 //! Live checks against real APIs; run with `cargo test -- --ignored`.
 
 use chrono::{Duration, Utc};
-use x2rss_sources::{Bluesky, HackerNews, Http, Lobsters};
+use x2rss_sources::{Bluesky, HackerNews, Http, Lobsters, Mastodon};
 
 #[tokio::test]
 #[ignore = "network"]
@@ -36,4 +36,17 @@ async fn live_sources() {
         lob.len(),
         bsky.len()
     );
+
+    let instance = "https://fosstodon.org".parse().unwrap();
+    let masto = Mastodon::new(
+        "fosstodon",
+        instance,
+        vec!["rust".into(), "linux".into()],
+        2,
+    )
+    .fetch(&http, since)
+    .await
+    .unwrap();
+    assert!(masto.iter().all(|i| i.published_at > since));
+    println!("mastodon: {}", masto.len());
 }

@@ -6,6 +6,7 @@ mod hackernews;
 mod http;
 mod item;
 mod lobsters;
+mod mastodon;
 mod source;
 mod text;
 
@@ -15,4 +16,5 @@ pub use hackernews::HackerNews;
 pub use http::Http;
 pub use item::Item;
 pub use lobsters::Lobsters;
+pub use mastodon::Mastodon;
 pub use source::{SourceConfig, SourceKind};
