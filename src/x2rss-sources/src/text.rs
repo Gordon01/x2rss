@@ -1,19 +1,49 @@
 /// Converts an HTML fragment to plain text: drops tags, decodes common entities, collapses whitespace.
 pub(crate) fn strip_html(html: &str) -> String {
     let mut out = String::with_capacity(html.len());
-    let mut in_tag = false;
+    let mut tag: Option<String> = None;
     for c in html.chars() {
-        match c {
-            '<' => {
-                in_tag = true;
-                out.push(' ');
+        match (&mut tag, c) {
+            (None, '<') => tag = Some(String::new()),
+            (None, c) => out.push(c),
+            (Some(t), '>') => {
+                if is_block_tag(t) {
+                    out.push(' ');
+                }
+                tag = None;
             }
-            '>' if in_tag => in_tag = false,
-            _ if !in_tag => out.push(c),
-            _ => {}
+            (Some(t), c) => t.push(c),
         }
     }
     collapse_whitespace(&decode_entities(&out))
+}
+
+fn is_block_tag(tag: &str) -> bool {
+    let name: String = tag
+        .trim_start_matches('/')
+        .chars()
+        .take_while(char::is_ascii_alphanumeric)
+        .collect::<String>()
+        .to_ascii_lowercase();
+    matches!(
+        name.as_str(),
+        "p" | "br"
+            | "div"
+            | "li"
+            | "ul"
+            | "ol"
+            | "h1"
+            | "h2"
+            | "h3"
+            | "h4"
+            | "h5"
+            | "h6"
+            | "tr"
+            | "td"
+            | "blockquote"
+            | "pre"
+            | "hr"
+    )
 }
 
 fn decode_entities(s: &str) -> String {
@@ -86,8 +116,8 @@ mod tests {
     #[test]
     fn strips_html() {
         assert_eq!(
-            strip_html("<p>Hi &amp; <b>bye</b></p><p>x&#x27;s &#39; &unknown;</p>"),
-            "Hi & bye x's ' &unknown;"
+            strip_html("<p>Hi &amp; <b>bye</b>!</p><p>x&#x27;s &#39; &unknown;</p>"),
+            "Hi & bye! x's ' &unknown;"
         );
         assert_eq!(strip_html("a & b"), "a & b");
     }
