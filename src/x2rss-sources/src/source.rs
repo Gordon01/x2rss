@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 
-use crate::{Error, HackerNews, Http, Item, Lobsters};
+use crate::{Bluesky, Error, HackerNews, Http, Item, Lobsters};
 
 /// Configuration of one source instance, as read from the x2rss config file.
 #[derive(Debug, Clone, Deserialize)]
@@ -12,6 +12,8 @@ pub struct SourceConfig {
     pub name: String,
     /// Proxy for this source, overriding the global one.
     pub proxy: Option<String>,
+    /// Topic for all items of this source, unless the source sets a more specific one.
+    pub topic: Option<String>,
     #[serde(flatten)]
     pub kind: SourceKind,
 }
@@ -21,34 +23,53 @@ pub struct SourceConfig {
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum SourceKind {
     Hackernews {
-        #[serde(default = "default_min_score")]
+        #[serde(default = "default_hn_min_score")]
         min_score: u64,
     },
     Lobsters {
         #[serde(default)]
         tag_topics: BTreeMap<String, String>,
     },
+    Bluesky {
+        queries: Vec<String>,
+        #[serde(default = "default_bsky_min_score")]
+        min_score: u64,
+    },
 }
 
-fn default_min_score() -> u64 {
+fn default_hn_min_score() -> u64 {
     100
+}
+
+fn default_bsky_min_score() -> u64 {
+    10
 }
 
 impl SourceConfig {
     /// Fetches items published after `since`.
     pub async fn fetch(&self, http: &Http, since: DateTime<Utc>) -> Result<Vec<Item>, Error> {
-        match &self.kind {
+        let name = &self.name;
+        let mut items = match &self.kind {
             SourceKind::Hackernews { min_score } => {
-                HackerNews::new(&self.name, *min_score)
-                    .fetch(http, since)
-                    .await
+                HackerNews::new(name, *min_score).fetch(http, since).await?
             }
             SourceKind::Lobsters { tag_topics } => {
-                Lobsters::new(&self.name, tag_topics.clone())
+                Lobsters::new(name, tag_topics.clone())
                     .fetch(http, since)
-                    .await
+                    .await?
+            }
+            SourceKind::Bluesky { queries, min_score } => {
+                Bluesky::new(name, queries.clone(), *min_score)
+                    .fetch(http, since)
+                    .await?
+            }
+        };
+        if let Some(topic) = &self.topic {
+            for item in items.iter_mut().filter(|i| i.topic_hint.is_none()) {
+                item.topic_hint = Some(topic.clone());
             }
         }
+        Ok(items)
     }
 }
 
@@ -60,7 +81,8 @@ mod tests {
     fn deserializes() {
         let json = r#"[
             {"name": "hn", "kind": "hackernews"},
-            {"name": "lob", "kind": "lobsters", "proxy": "socks5h://p:1", "tag_topics": {"rust": "rust"}}
+            {"name": "lob", "kind": "lobsters", "proxy": "socks5h://p:1", "tag_topics": {"rust": "rust"}},
+            {"name": "bsky-rust", "kind": "bluesky", "topic": "rust", "queries": ["rustlang"]}
         ]"#;
         let s: Vec<SourceConfig> = serde_json::from_str(json).unwrap();
         assert!(matches!(
@@ -70,6 +92,10 @@ mod tests {
         assert_eq!(s[1].proxy.as_deref(), Some("socks5h://p:1"));
         assert!(
             matches!(&s[1].kind, SourceKind::Lobsters { tag_topics } if tag_topics["rust"] == "rust")
+        );
+        assert_eq!(s[2].topic.as_deref(), Some("rust"));
+        assert!(
+            matches!(&s[2].kind, SourceKind::Bluesky { queries, min_score: 10 } if queries == &["rustlang"])
         );
     }
 }

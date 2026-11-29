@@ -1,7 +1,7 @@
 //! Live checks against real APIs; run with `cargo test -- --ignored`.
 
 use chrono::{Duration, Utc};
-use x2rss_sources::{HackerNews, Http, Lobsters};
+use x2rss_sources::{Bluesky, HackerNews, Http, Lobsters};
 
 #[tokio::test]
 #[ignore = "network"]
@@ -24,5 +24,16 @@ async fn live_sources() {
         .await
         .unwrap();
     assert!(!lob.is_empty());
-    println!("hn: {}, lobsters: {}", hn.len(), lob.len());
+
+    let bsky = Bluesky::new("bsky", vec!["rustlang".into(), "linux kernel".into()], 10)
+        .fetch(&http, since)
+        .await
+        .unwrap();
+    assert!(bsky.iter().all(|i| i.published_at > since));
+    println!(
+        "hn: {}, lobsters: {}, bluesky: {}",
+        hn.len(),
+        lob.len(),
+        bsky.len()
+    );
 }

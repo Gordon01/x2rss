@@ -1,0 +1,168 @@
+{
+ "posts": [
+  {
+   "uri": "at://did:plc:chlsbtadcu4lomroebpbefkp/app.bsky.feed.post/3n3flyx5dlc2p",
+   "author": {
+    "did": "did:plc:chlsbtadcu4lomroebpbefkp",
+    "handle": "dekirisu.com",
+    "displayName": "Dekirisu"
+   },
+   "record": {
+    "createdAt": "2026-11-28T21:02:16.042Z",
+    "langs": [
+     "en"
+    ],
+    "text": "🐿️ added input labels for tab navigation\n🐇 minding positional context\n🐴 minding device context\n🐢 ..e.g. using gamepad? show gamepad buttons\n\n#gamedev #rustlang #bevyengine #noAI",
+    "facets": [
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#tag",
+        "tag": "gamedev"
+       }
+      ],
+      "index": {
+       "byteEnd": 163,
+       "byteStart": 155
+      }
+     },
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#tag",
+        "tag": "rustlang"
+       }
+      ],
+      "index": {
+       "byteEnd": 173,
+       "byteStart": 164
+      }
+     },
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#tag",
+        "tag": "bevyengine"
+       }
+      ],
+      "index": {
+       "byteEnd": 185,
+       "byteStart": 174
+      }
+     },
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#tag",
+        "tag": "noAI"
+       }
+      ],
+      "index": {
+       "byteEnd": 191,
+       "byteStart": 186
+      }
+     }
+    ]
+   },
+   "embed": {
+    "$type": "app.bsky.embed.video#view"
+   },
+   "likeCount": 10,
+   "repostCount": 2,
+   "replyCount": 1,
+   "quoteCount": 0,
+   "indexedAt": "2026-11-28T21:02:17.741Z"
+  },
+  {
+   "uri": "at://did:plc:m5dcinlrpxq6rm2uficksxp7/app.bsky.feed.post/3n3cij2a2a32t",
+   "author": {
+    "did": "did:plc:m5dcinlrpxq6rm2uficksxp7",
+    "handle": "gamingonlinux.com",
+    "displayName": "Liam @ GamingOnLinux"
+   },
+   "record": {
+    "createdAt": "2026-11-27T15:21:41+00:00",
+    "langs": [
+     "en"
+    ],
+    "text": "Linux Mint 27 Beta brings full Wayland support to Cinnamon\r\n#LinuxMint #OpenSource #DistroNews #Beta #Linux",
+    "facets": [
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#tag",
+        "tag": "LinuxMint"
+       }
+      ],
+      "index": {
+       "byteEnd": 70,
+       "byteStart": 60
+      }
+     },
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#tag",
+        "tag": "OpenSource"
+       }
+      ],
+      "index": {
+       "byteEnd": 82,
+       "byteStart": 71
+      }
+     },
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#tag",
+        "tag": "DistroNews"
+       }
+      ],
+      "index": {
+       "byteEnd": 94,
+       "byteStart": 83
+      }
+     },
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#tag",
+        "tag": "Beta"
+       }
+      ],
+      "index": {
+       "byteEnd": 100,
+       "byteStart": 95
+      }
+     },
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#tag",
+        "tag": "Linux"
+       }
+      ],
+      "index": {
+       "byteEnd": 107,
+       "byteStart": 101
+      }
+     }
+    ]
+   },
+   "embed": {
+    "$type": "app.bsky.embed.external#view",
+    "external": {
+     "uri": "https://www.gamingonlinux.com/2026/11/linux-mint-27-beta-brings-full-wayland-support-to-cinnamon/",
+     "title": "Linux Mint 27 Beta brings full Wayland support to Cinnamon",
+     "description": "Linux Mint 27 \"Adrien\" is based on Ubuntu 26.04 LTS and ships with Linux kernel 7.0, with a Beta release now available to try out."
+    }
+   },
+   "likeCount": 61,
+   "repostCount": 4,
+   "replyCount": 4,
+   "quoteCount": 1,
+   "indexedAt": "2026-11-27T15:21:42.542Z"
+  }
+ ],
+ "cursor": "25"
+}
