@@ -1,0 +1,383 @@
+use std::path::Path;
+
+use chrono::{DateTime, Utc};
+use rusqlite::{Connection, OptionalExtension, params};
+use x2rss_sources::{Item, Validators};
+
+use crate::canonical_url;
+
+/// Storage errors.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error(transparent)]
+    Sqlite(#[from] rusqlite::Error),
+    #[error("database schema version {0} is newer than this x2rss supports")]
+    NewerSchema(i64),
+}
+
+/// Ordered schema migrations; index + 1 is the resulting `user_version`.
+const MIGRATIONS: &[&str] = &[r#"
+CREATE TABLE items (
+    id INTEGER PRIMARY KEY,
+    canonical_url TEXT NOT NULL UNIQUE,
+    url TEXT NOT NULL,
+    title TEXT NOT NULL,
+    excerpt TEXT NOT NULL,
+    author TEXT,
+    published_at TEXT NOT NULL,
+    first_seen TEXT NOT NULL
+);
+CREATE TABLE observations (
+    source TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    discussion_url TEXT,
+    score INTEGER,
+    comments INTEGER,
+    tags TEXT NOT NULL,
+    topic_hint TEXT,
+    first_seen TEXT NOT NULL,
+    last_seen TEXT NOT NULL,
+    PRIMARY KEY (source, source_id)
+);
+CREATE INDEX observations_item ON observations(item_id);
+CREATE TABLE source_runs (
+    id INTEGER PRIMARY KEY,
+    source TEXT NOT NULL,
+    started_at TEXT NOT NULL,
+    finished_at TEXT NOT NULL,
+    ok INTEGER NOT NULL,
+    fetched INTEGER NOT NULL,
+    new_items INTEGER NOT NULL,
+    error TEXT
+);
+CREATE INDEX source_runs_source ON source_runs(source, finished_at);
+CREATE TABLE http_cache (
+    url TEXT PRIMARY KEY,
+    etag TEXT,
+    last_modified TEXT
+);
+"#];
+
+/// Outcome of one source fetch, for [`Store::record_run`].
+#[derive(Debug, Clone)]
+pub enum RunStatus {
+    Ok { fetched: usize, new_items: usize },
+    Failed(String),
+}
+
+/// Recent state of one source.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SourceStatus {
+    pub source: String,
+    pub last_run: DateTime<Utc>,
+    /// Error of the last run, if it failed.
+    pub last_error: Option<String>,
+    pub last_ok: Option<DateTime<Utc>>,
+    /// Consecutive failed runs up to now.
+    pub failures: u32,
+    /// Items observed from this source in total.
+    pub items: u64,
+}
+
+/// SQLite-backed state.
+pub struct Store {
+    conn: Connection,
+}
+
+impl Store {
+    /// Opens or creates the database and applies pending migrations.
+    pub fn open(path: &Path) -> Result<Self, Error> {
+        Self::init(Connection::open(path)?)
+    }
+
+    /// Opens a fresh in-memory database.
+    pub fn open_in_memory() -> Result<Self, Error> {
+        Self::init(Connection::open_in_memory()?)
+    }
+
+    fn init(conn: Connection) -> Result<Self, Error> {
+        conn.busy_timeout(std::time::Duration::from_secs(30))?;
+        conn.pragma_update(None, "journal_mode", "WAL")?;
+        conn.pragma_update(None, "foreign_keys", true)?;
+        let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        let known = MIGRATIONS.len() as i64;
+        if version > known {
+            return Err(Error::NewerSchema(version));
+        }
+        for (i, sql) in MIGRATIONS.iter().enumerate().skip(version as usize) {
+            let tx = conn.unchecked_transaction()?;
+            tx.execute_batch(sql)?;
+            tx.pragma_update(None, "user_version", i as i64 + 1)?;
+            tx.commit()?;
+        }
+        Ok(Self { conn })
+    }
+
+    /// Stores items from `source`, merging by canonical URL and refreshing scores.
+    ///
+    /// Returns the number of items not seen before from any source.
+    pub fn record_items(
+        &mut self,
+        source: &str,
+        items: &[Item],
+        now: DateTime<Utc>,
+    ) -> Result<usize, Error> {
+        let tx = self.conn.transaction()?;
+        let mut new_items = 0;
+        for item in items {
+            let key = canonical_url(&item.url);
+            let existing: Option<i64> = tx
+                .query_row(
+                    "SELECT id FROM items WHERE canonical_url = ?1",
+                    [&key],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            let item_id = match existing {
+                Some(id) => {
+                    tx.execute(
+                        "UPDATE items SET excerpt = ?2 WHERE id = ?1 AND excerpt = ''",
+                        params![id, item.excerpt],
+                    )?;
+                    id
+                }
+                None => {
+                    tx.execute(
+                        "INSERT INTO items (canonical_url, url, title, excerpt, author, published_at, first_seen)
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                        params![key, item.url, item.title, item.excerpt, item.author, item.published_at, now],
+                    )?;
+                    new_items += 1;
+                    tx.last_insert_rowid()
+                }
+            };
+            tx.execute(
+                "INSERT INTO observations
+                   (source, source_id, item_id, discussion_url, score, comments, tags, topic_hint, first_seen, last_seen)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)
+                 ON CONFLICT (source, source_id) DO UPDATE SET
+                   discussion_url = excluded.discussion_url,
+                   score = excluded.score,
+                   comments = excluded.comments,
+                   tags = excluded.tags,
+                   topic_hint = excluded.topic_hint,
+                   last_seen = excluded.last_seen",
+                params![
+                    source,
+                    item.id,
+                    item_id,
+                    item.discussion_url,
+                    item.score.map(|s| s as i64),
+                    item.comments.map(|c| c as i64),
+                    serde_json::to_string(&item.tags).expect("tags serialize"),
+                    item.topic_hint,
+                    now,
+                ],
+            )?;
+        }
+        tx.commit()?;
+        Ok(new_items)
+    }
+
+    /// Records the outcome of fetching `source`.
+    pub fn record_run(
+        &self,
+        source: &str,
+        started_at: DateTime<Utc>,
+        finished_at: DateTime<Utc>,
+        status: &RunStatus,
+    ) -> Result<(), Error> {
+        let (ok, fetched, new_items, error) = match status {
+            RunStatus::Ok { fetched, new_items } => {
+                (true, *fetched as i64, *new_items as i64, None)
+            }
+            RunStatus::Failed(e) => (false, 0, 0, Some(e.as_str())),
+        };
+        self.conn.execute(
+            "INSERT INTO source_runs (source, started_at, finished_at, ok, fetched, new_items, error)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![source, started_at, finished_at, ok, fetched, new_items, error],
+        )?;
+        Ok(())
+    }
+
+    /// Returns the status of every source that has run at least once, by name.
+    pub fn source_status(&self) -> Result<Vec<SourceStatus>, Error> {
+        let mut stmt = self.conn.prepare(
+            "SELECT r.source, r.finished_at, r.ok, r.error,
+                    (SELECT MAX(finished_at) FROM source_runs WHERE source = r.source AND ok),
+                    (SELECT COUNT(*) FROM source_runs WHERE source = r.source AND NOT ok AND finished_at >
+                        COALESCE((SELECT MAX(finished_at) FROM source_runs WHERE source = r.source AND ok), '')),
+                    (SELECT COUNT(*) FROM observations WHERE source = r.source)
+             FROM source_runs r
+             WHERE r.id = (SELECT MAX(id) FROM source_runs WHERE source = r.source)
+             ORDER BY r.source",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            let ok: bool = r.get(2)?;
+            Ok(SourceStatus {
+                source: r.get(0)?,
+                last_run: r.get(1)?,
+                last_error: if ok { None } else { r.get(3)? },
+                last_ok: r.get(4)?,
+                failures: r.get(5)?,
+                items: r.get::<_, i64>(6)?.max(0) as u64,
+            })
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// Returns all stored HTTP cache validators.
+    pub fn http_validators(&self) -> Result<Vec<(String, Validators)>, Error> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT url, etag, last_modified FROM http_cache")?;
+        let rows = stmt.query_map([], |r| {
+            Ok((
+                r.get(0)?,
+                Validators {
+                    etag: r.get(1)?,
+                    last_modified: r.get(2)?,
+                },
+            ))
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// Saves HTTP cache validators, replacing existing entries for the same URLs.
+    pub fn save_http_validators(&mut self, entries: &[(String, Validators)]) -> Result<(), Error> {
+        let tx = self.conn.transaction()?;
+        for (url, v) in entries {
+            tx.execute(
+                "INSERT OR REPLACE INTO http_cache (url, etag, last_modified) VALUES (?1, ?2, ?3)",
+                params![url, v.etag, v.last_modified],
+            )?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Number of distinct stored items.
+    pub fn item_count(&self) -> Result<u64, Error> {
+        Ok(self
+            .conn
+            .query_row("SELECT COUNT(*) FROM items", [], |r| r.get::<_, i64>(0))?
+            .max(0) as u64)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use chrono::TimeDelta;
+
+    use super::*;
+
+    fn item(source: &str, id: &str, url: &str, score: u64) -> Item {
+        Item {
+            source: source.into(),
+            id: id.into(),
+            url: url.into(),
+            discussion_url: None,
+            title: format!("title {id}"),
+            excerpt: String::new(),
+            author: None,
+            published_at: Utc::now(),
+            score: Some(score),
+            comments: None,
+            tags: vec!["t".into()],
+            topic_hint: None,
+        }
+    }
+
+    #[test]
+    fn merges_items_by_canonical_url() {
+        let mut s = Store::open_in_memory().unwrap();
+        let now = Utc::now();
+        let hn = [item(
+            "hn",
+            "1",
+            "https://www.example.com/a?utm_source=hn",
+            10,
+        )];
+        assert_eq!(s.record_items("hn", &hn, now).unwrap(), 1);
+        let lob = [item("lobsters", "x", "http://example.com/a/", 5)];
+        assert_eq!(s.record_items("lobsters", &lob, now).unwrap(), 0);
+        assert_eq!(s.item_count().unwrap(), 1);
+
+        let hn = [item("hn", "1", "https://www.example.com/a", 99)];
+        assert_eq!(s.record_items("hn", &hn, now).unwrap(), 0);
+        let score: i64 = s
+            .conn
+            .query_row(
+                "SELECT score FROM observations WHERE source = 'hn'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(score, 99);
+    }
+
+    #[test]
+    fn reports_source_status() {
+        let s = Store::open_in_memory().unwrap();
+        let t0 = Utc::now();
+        let t = |m| t0 + TimeDelta::minutes(m);
+        s.record_run(
+            "hn",
+            t(0),
+            t(1),
+            &RunStatus::Ok {
+                fetched: 3,
+                new_items: 3,
+            },
+        )
+        .unwrap();
+        s.record_run("hn", t(10), t(11), &RunStatus::Failed("boom".into()))
+            .unwrap();
+        s.record_run("hn", t(20), t(21), &RunStatus::Failed("bang".into()))
+            .unwrap();
+        s.record_run(
+            "lwn",
+            t(0),
+            t(1),
+            &RunStatus::Ok {
+                fetched: 0,
+                new_items: 0,
+            },
+        )
+        .unwrap();
+
+        let st = s.source_status().unwrap();
+        assert_eq!(st.len(), 2);
+        assert_eq!(st[0].source, "hn");
+        assert_eq!(st[0].last_error.as_deref(), Some("bang"));
+        assert_eq!(st[0].failures, 2);
+        assert_eq!(st[0].last_ok, Some(t(1)));
+        assert_eq!(st[1].failures, 0);
+        assert_eq!(st[1].last_error, None);
+    }
+
+    #[test]
+    fn round_trips_validators() {
+        let mut s = Store::open_in_memory().unwrap();
+        let v = Validators {
+            etag: Some("\"e\"".into()),
+            last_modified: None,
+        };
+        s.save_http_validators(&[("https://a".into(), v.clone())])
+            .unwrap();
+        assert_eq!(s.http_validators().unwrap(), [("https://a".to_owned(), v)]);
+    }
+
+    #[test]
+    fn migrates_once() {
+        let dir = std::env::temp_dir().join(format!("x2rss-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("state.db");
+        Store::open(&path).unwrap();
+        let s = Store::open(&path).unwrap();
+        assert_eq!(s.item_count().unwrap(), 0);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+}
