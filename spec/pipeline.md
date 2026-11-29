@@ -19,7 +19,7 @@ Window: items first seen since the previous digest. Drop:
 - items already published in any digest;
 - non-English items (source language field, or a cheap ASCII/stop-word heuristic for feeds);
 - items with empty titles;
-- Hacker News items below `minScore`.
+- Hacker News items below `min_score`.
 
 ## 3. Rank (daily, no LLM)
 
