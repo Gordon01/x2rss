@@ -31,6 +31,7 @@ pub async fn fetch_all(
 
     let mut clients: HashMap<Option<String>, Arc<Http>> = HashMap::new();
     let mut tasks = tokio::task::JoinSet::new();
+    let mut names = HashMap::new();
     for (i, source) in sources.into_iter().enumerate() {
         let proxy = source.proxy.clone().or_else(|| config.proxy.clone());
         let http = match clients.get(&proxy) {
@@ -41,22 +42,32 @@ pub async fn fetch_all(
                 h
             }
         };
-        tasks.spawn(async move {
+        let name = source.name.clone();
+        let handle = tasks.spawn(async move {
             let items = source
                 .fetch(&http, since)
                 .await
                 .map_err(anyhow::Error::from);
-            (
-                i,
-                SourceResult {
-                    name: source.name,
-                    items,
-                },
-            )
+            SourceResult {
+                name: source.name,
+                items,
+            }
         });
+        names.insert(handle.id(), (i, name));
     }
 
-    let mut results: Vec<_> = tasks.join_all().await;
+    let mut results = Vec::new();
+    while let Some(joined) = tasks.join_next_with_id().await {
+        let (i, result) = match joined {
+            Ok((id, r)) => (names[&id].0, r),
+            Err(e) => {
+                let (i, name) = names[&e.id()].clone();
+                let items = Err(anyhow::anyhow!("source task failed: {e}"));
+                (i, SourceResult { name, items })
+            }
+        };
+        results.push((i, result));
+    }
     results.sort_by_key(|(i, _)| *i);
     Ok(results.into_iter().map(|(_, r)| r).collect())
 }
