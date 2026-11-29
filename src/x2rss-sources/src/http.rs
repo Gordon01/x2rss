@@ -10,6 +10,16 @@ use crate::Error;
 /// Minimum delay between requests to the same host.
 const HOST_INTERVAL: Duration = Duration::from_secs(1);
 
+const RETRY_DELAY: Duration = Duration::from_secs(5);
+
+fn is_transient(e: &Error) -> bool {
+    match e {
+        Error::Http(e) => e.is_timeout() || e.is_connect() || e.is_body(),
+        Error::Status { status, .. } => *status >= 500,
+        _ => false,
+    }
+}
+
 /// Shared HTTP client with an optional proxy and per-host request spacing.
 #[derive(Debug)]
 pub struct Http {
@@ -36,14 +46,27 @@ impl Http {
         })
     }
 
-    /// GETs `url` and returns the body, waiting to respect per-host spacing.
+    /// GETs `url` and returns the body, respecting per-host spacing.
+    ///
+    /// Timeouts, connection errors, and 5xx responses are retried once.
     pub async fn get_text(&self, url: Url) -> Result<String, Error> {
-        self.wait_for_host(&url).await;
+        match self.get_once(&url).await {
+            Err(e) if is_transient(&e) => {
+                tracing::warn!(%url, error = %e, "retrying");
+                tokio::time::sleep(RETRY_DELAY).await;
+                self.get_once(&url).await
+            }
+            other => other,
+        }
+    }
+
+    async fn get_once(&self, url: &Url) -> Result<String, Error> {
+        self.wait_for_host(url).await;
         let resp = self.client.get(url.clone()).send().await?;
         let status = resp.status();
         if status != StatusCode::OK {
             return Err(Error::Status {
-                url: url.into(),
+                url: url.to_string(),
                 status: status.as_u16(),
             });
         }
