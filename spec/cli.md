@@ -31,14 +31,16 @@ url = "https://lwn.net/headlines/rss"
 topic = "linux"
 
 [llm]
-llama_cli = "/nix/store/...-llama-cpp/bin/llama-cli"
-classify_model = "/nix/store/...-qwen3-1.7b-q4.gguf"
-summary_model = "/nix/store/...-qwen3-4b-q4.gguf"
+server = "/nix/store/...-llama-cpp/bin/llama-server"
+model = "/nix/store/...-Qwen3.5-4B-Q4_K_M.gguf"
 threads = 2
+
+[classify]
+limit = 40
+min_interest = 4
 
 [digest]
 posts_per_digest = 10
-classify_limit = 150
 feed_days = 30
 misc = false
 ```
@@ -49,6 +51,7 @@ misc = false
 | --- | --- |
 | `x2rss fetch [--source NAME]` | Fetch all (or one) sources into storage. |
 | `x2rss digest [--date YYYY-MM-DD]` | Build the digest for a date (default today) and rewrite feeds. |
+| `x2rss classify [--limit N]` | Classify unclassified items with the LLM. |
 | `x2rss render` | Rewrite feeds from stored digests. |
 | `x2rss sources` | Print source status from recent runs. |
 | `x2rss preview --topic T` | Run classification and summary for one topic and print the result without storing it. |

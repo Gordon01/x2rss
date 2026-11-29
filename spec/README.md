@@ -38,7 +38,7 @@ x2rss collects tech news from open sources, picks the most interesting items for
 | Sources | Hacker News, Lobsters, Bluesky, Mastodon hashtags, RSS/Atom feeds, behind a common `Source` trait. |
 | Topics | Natural-language descriptions in Nix. Initial: `it`, `computers`, `ai`, `rust`, `linux`. |
 | Language | English only. |
-| LLM | Local, CPU-only llama.cpp. Qwen3-1.7B (Q4) classifies, Qwen3-4B (Q4) summarizes. |
+| LLM | Local, CPU-only `llama-server`. Qwen3.5-4B (Q4) classifies after every fetch and summarizes daily. |
 | Digest | One feed item per topic per day: summary, then the top items. |
 | Network | Direct by default; optional HTTP/SOCKS proxy globally or per source. |
 | Serving | nginx, plain HTTP on the public IP; optional hostname enables ACME/HTTPS. |
@@ -50,5 +50,4 @@ The target host `cloud` is x86_64 NixOS with 2 vCPUs, 3.8 GB RAM, 4 GB swap, no 
 
 ## Open questions
 
-- Model choice and quantization are finalized after measuring speed on the host.
 - Bluesky search relies on `api.bsky.app` accepting unauthenticated `searchPosts`; if that changes, Bluesky falls back to account feeds.
