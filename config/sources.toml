@@ -35,13 +35,7 @@ queries = ["linux kernel", "nixos"]
 name = "bsky-ai"
 kind = "bluesky"
 topic = "ai"
-queries = ["llm", "open weights"]
-
-[[sources]]
-name = "bsky-computers"
-kind = "bluesky"
-topic = "computers"
-queries = ["cpu", "gpu"]
+queries = ["\"open weights\"", "llama.cpp", "\"hugging face\""]
 
 [[sources]]
 name = "fosstodon-rust"
@@ -70,12 +64,6 @@ kind = "mastodon"
 topic = "computers"
 instance = "https://hachyderm.io"
 tags = ["hardware"]
-
-[[sources]]
-name = "mastodon-social"
-kind = "mastodon"
-instance = "https://mastodon.social"
-tags = ["technology"]
 
 [[sources]]
 name = "twir"

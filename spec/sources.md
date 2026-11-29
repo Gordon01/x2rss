@@ -67,10 +67,9 @@ All URLs verified from `cloud` on 2026-11-30. The Register was dropped: it serve
 | --- | --- | --- | --- |
 | `hn` | Hacker News | stories with `min_score = 100` | LLM |
 | `lobsters` | Lobsters | hottest | tag map below, else LLM |
-| `bsky` | Bluesky | queries per topic, e.g. `rust lang`, `linux kernel`, `llm` | per query |
+| `bsky-rust`, `bsky-linux`, `bsky-ai` | Bluesky | `rustlang`, `rust language`; `linux kernel`, `nixos`; `"open weights"`, `llama.cpp`, `"hugging face"` | per source |
 | `fosstodon` | Mastodon | fosstodon.org: `rust`, `rustlang`, `linux`, `nixos` | per tag |
 | `hachyderm` | Mastodon | hachyderm.io: `llm`, `ai`, `hardware` | per tag |
-| `mastodon-social` | Mastodon | mastodon.social: `technology` | LLM |
 | `twir` | RSS | `https://this-week-in-rust.org/atom.xml` | rust |
 | `rust-blog` | RSS | `https://blog.rust-lang.org/feed.xml` | rust |
 | `inside-rust` | RSS | `https://blog.rust-lang.org/inside-rust/feed.xml` | rust |
