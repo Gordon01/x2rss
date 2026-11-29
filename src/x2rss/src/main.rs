@@ -1,3 +1,4 @@
+mod classify;
 mod config;
 mod fetch;
 mod probe;
@@ -48,6 +49,21 @@ enum Command {
         /// Look-back window; items already stored get their scores refreshed.
         #[arg(long, default_value = "48h", value_parser = parse_window)]
         since: TimeDelta,
+    },
+    /// Classify recently fetched items with the local LLM.
+    Classify {
+        /// Maximum items to classify; defaults to `classify.limit`.
+        #[arg(long)]
+        limit: Option<usize>,
+        /// Only items first seen within this window.
+        #[arg(long, default_value = "48h", value_parser = parse_window)]
+        since: TimeDelta,
+        /// GGUF model; overrides `llm.model`.
+        #[arg(long)]
+        model: Option<PathBuf>,
+        /// `llama-server` executable; overrides `llm.server`.
+        #[arg(long)]
+        llama_server: Option<PathBuf>,
     },
     /// Show the status of recent source runs.
     Sources,
@@ -133,6 +149,22 @@ async fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             store.save_http_validators(&outcome.validators)?;
             println!("{:20} {:>4} items stored", "total", store.item_count()?);
             Ok(exit_code(&outcome.results))
+        }
+        Command::Classify {
+            limit,
+            since,
+            model,
+            llama_server,
+        } => {
+            let llm = config.llm(model.as_deref(), llama_server.as_deref())?;
+            let store = open_store()?;
+            let limit = limit.unwrap_or(config.classify.limit);
+            let ok = classify::run(&store, &config, &llm, Utc::now() - since, limit).await?;
+            Ok(if ok {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::from(EXIT_PARTIAL)
+            })
         }
         Command::Sources => {
             let store = open_store()?;
