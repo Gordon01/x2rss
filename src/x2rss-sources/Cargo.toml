@@ -1,0 +1,18 @@
+[package]
+name = "x2rss-sources"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "News sources for x2rss"
+
+[dependencies]
+chrono.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["sync", "time"] }
+tracing.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt"] }

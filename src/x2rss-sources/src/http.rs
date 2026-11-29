@@ -1,0 +1,61 @@
+use std::collections::HashMap;
+use std::time::Duration;
+
+use reqwest::{Proxy, StatusCode, Url};
+use tokio::sync::Mutex;
+use tokio::time::Instant;
+
+use crate::Error;
+
+/// Minimum delay between requests to the same host.
+const HOST_INTERVAL: Duration = Duration::from_secs(1);
+
+/// Shared HTTP client with an optional proxy and per-host request spacing.
+#[derive(Debug)]
+pub struct Http {
+    client: reqwest::Client,
+    last_request: Mutex<HashMap<String, Instant>>,
+}
+
+impl Http {
+    /// Creates a client; `proxy` is an `http://`, `https://`, or `socks5h://` URL.
+    pub fn new(proxy: Option<&str>) -> Result<Self, Error> {
+        let mut builder = reqwest::Client::builder()
+            .user_agent(concat!(
+                "x2rss/",
+                env!("CARGO_PKG_VERSION"),
+                " (+https://github.com/Gordon01/x2rss)"
+            ))
+            .timeout(Duration::from_secs(30));
+        if let Some(p) = proxy {
+            builder = builder.proxy(Proxy::all(p).map_err(|_| Error::Proxy(p.to_owned()))?);
+        }
+        Ok(Self {
+            client: builder.build()?,
+            last_request: Mutex::default(),
+        })
+    }
+
+    /// GETs `url` and returns the body, waiting to respect per-host spacing.
+    pub async fn get_text(&self, url: Url) -> Result<String, Error> {
+        self.wait_for_host(&url).await;
+        let resp = self.client.get(url.clone()).send().await?;
+        let status = resp.status();
+        if status != StatusCode::OK {
+            return Err(Error::Status {
+                url: url.into(),
+                status: status.as_u16(),
+            });
+        }
+        Ok(resp.text().await?)
+    }
+
+    async fn wait_for_host(&self, url: &Url) {
+        let host = url.host_str().unwrap_or_default().to_owned();
+        let mut last = self.last_request.lock().await;
+        if let Some(prev) = last.get(&host) {
+            tokio::time::sleep_until(*prev + HOST_INTERVAL).await;
+        }
+        last.insert(host, Instant::now());
+    }
+}

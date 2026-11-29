@@ -1,0 +1,59 @@
+[
+ {
+  "short_id": "jjotej",
+  "created_at": "2026-11-29T11:12:33.642-06:00",
+  "title": "Post-quantum cryptography is breaking government censors",
+  "url": "https://xetera.dev/article/post-quantum-crypto-is-breaking-gov-censors",
+  "score": 39,
+  "flags": 0,
+  "comment_count": 2,
+  "description": "",
+  "description_plain": "",
+  "submitter_user": "xetera",
+  "user_is_author": true,
+  "tags": [
+   "cryptography",
+   "networking"
+  ],
+  "short_id_url": "https://lobste.rs/s/jjotej",
+  "comments_url": "https://lobste.rs/s/jjotej/post_quantum_cryptography_is_breaking"
+ },
+ {
+  "short_id": "i4igjb",
+  "created_at": "2026-11-29T10:39:03.225-06:00",
+  "title": "Would you reconsider your Tufte CSS sidenotes?",
+  "url": "",
+  "score": 23,
+  "flags": 0,
+  "comment_count": 3,
+  "description": "",
+  "description_plain": "",
+  "submitter_user": "kana",
+  "user_is_author": true,
+  "tags": [
+   "a11y",
+   "css",
+   "design"
+  ],
+  "short_id_url": "https://lobste.rs/s/i4igjb",
+  "comments_url": "https://lobste.rs/s/i4igjb/would_you_reconsider_your_tufte_css"
+ },
+ {
+  "short_id": "abzfxx",
+  "created_at": "2026-11-29T07:00:30.920-06:00",
+  "title": "I wrote a (free) book on Quantum Computing for Software Engineers",
+  "url": "https://leanpub.com/quantum-computing-for-software-engineers",
+  "score": 19,
+  "flags": 0,
+  "comment_count": 4,
+  "description": "<p>Some time ago I received a grant from Unitary Foundation, a non-profit organization supporting open source and other initiatives in quantum computing. As a result, I've written and published a free (or pay-what-you-want) book \"Quantum Computing for Software Engineers\".</p>\n<p>I'm not a physicist; my background is software engineering, but I've been working in the quantum computing industry for the last 4.5 years, developing the vertical stack of superconducting quantum computers and quantum-classical hybrid infrastructure.</p>\n<p>I believe the quantum computing industry needs more professional software engineers, and this book is an attempt to demystify the field. It's being used by some companies/teams as part of onboarding new software engineers.</p>\n<p>Hope you like it.</p>\n<p>(related: last year I <a href=\"https://lobste.rs/s/uteeck/full_stack_quantum_computing_from\" rel=\"ugc\">posted my Pycon talk</a> about the topic)</p>\n<hr>\n<p>Here are the topics covered in the book:</p>\n<p>Part 1. Groundwork</p>\n<ul>\n<li>Chapter 1. Gaming die analogy</li>\n<li>Chapter 2. Quantum physics 101</li>\n<li>Chapter 3. Qubits and quantum gates</li>\n<li>Chapter 4. Crafting a qubit with superconductivity</li>\n<li>Chapter 5. Other modalities</li>\n</ul>\n<p>Part II. Levels of Abstraction of a Superconducting Quantum Computer</p>\n<ul>\n<li>Chapter 6. Quantum Circuits</li>\n<li>Chapter 7. Transpilation, routing, and optimization</li>\n<li>Chapter 8. Mid-circuit measurement</li>\n<li>Chapter 9. Compilation to pulse representation</li>\n<li>Chapter 10. Pulse-level control</li>\n<li>Chapter 11. Calibration</li>\n</ul>\n<p>Part III. Industry landscape</p>\n<ul>\n<li>Chapter 12. Software ecosystems</li>\n<li>Chapter 13. Hybrid computation</li>\n<li>Chapter 14. What\u2019s next</li>\n</ul>\n",
+  "description_plain": "Some time ago I received a grant from Unitary Foundation, a non-profit organization supporting open source and other initiatives in quantum computing. As a result, I've written and published a free (or pay-what-you-want) book \"Quantum Computing for Software Engineers\".\r\n\r\nI'm not a physicist; my background is software engineering, but I've been working in the quantum computing industry for the last 4.5 years, developing the vertical stack of superconducting quantum computers and quantum-classical hybrid infrastructure.\r\n\r\nI believe the quantum computing industry needs more professional software engineers, and this book is an attempt to demystify the field. It's being used by some companies/teams as part of onboarding new software engineers.\r\n\r\nHope you like it.\r\n\r\n(related: last year I [posted my Pycon talk](https://lobste.rs/s/uteeck/full_stack_quantum_computing_from) about the topic)\r\n\r\n---\r\n\r\nHere are the topics covered in the book:\r\n\r\nPart 1. Groundwork\r\n- Chapter 1. Gaming die analogy\r\n- Chapter 2. Quantum physics 101\r\n- Chapter 3. Qubits and quantum gates\r\n- Chapter 4. Crafting a qubit with superconductivity\r\n- Chapter 5. Other modalities\r\n\r\nPart II. Levels of Abstraction of a Superconducting Quantum Computer\r\n- Chapter 6. Quantum Circuits\r\n- Chapter 7. Transpilation, routing, and optimization\r\n- Chapter 8. Mid-circuit measurement\r\n- Chapter 9. Compilation to pulse representation\r\n- Chapter 10. Pulse-level control\r\n- Chapter 11. Calibration\r\n\r\nPart III. Industry landscape\r\n- Chapter 12. Software ecosystems\r\n- Chapter 13. Hybrid computation\r\n- Chapter 14. What\u2019s next",
+  "submitter_user": "freetonik",
+  "user_is_author": true,
+  "tags": [
+   "compsci"
+  ],
+  "short_id_url": "https://lobste.rs/s/abzfxx",
+  "comments_url": "https://lobste.rs/s/abzfxx/i_wrote_free_book_on_quantum_computing_for"
+ }
+]
