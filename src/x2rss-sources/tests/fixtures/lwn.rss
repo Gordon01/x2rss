@@ -1,0 +1,28 @@
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>LWN.net</title>
+    <link>https://lwn.net</link>
+    <description>LWN.net is a comprehensive source of news and opinions from and about the Linux community.</description>
+    <language>en-us</language>
+    <item>
+      <title>Security updates for Friday</title>
+      <link>https://lwn.net/Articles/1110189/</link>
+      <guid>https://lwn.net/Articles/1110189/</guid>
+      <dc:creator>jzb</dc:creator>
+      <description>Security updates have been issued by &lt;b&gt;AlmaLinux&lt;/b&gt; (gdm, ghostscript) and &lt;b&gt;Debian&lt;/b&gt; (exim4, kernel).</description>
+      <pubDate>Fri, 27 Nov 2026 14:12:40 +0000</pubDate>
+    </item>
+    <item>
+      <title>[$] A look at the 7.1 merge window</title>
+      <link>https://lwn.net/Articles/1109876/</link>
+      <guid>https://lwn.net/Articles/1109876/</guid>
+      <dc:creator>corbet</dc:creator>
+      <description>The 7.1 merge window opened with &lt;a href="https://lwn.net/x"&gt;10,000 changesets&lt;/a&gt;.</description>
+      <pubDate>Mon, 23 Nov 2026 16:00:00 +0000</pubDate>
+    </item>
+    <item>
+      <title>An undated item</title>
+      <link>https://lwn.net/Articles/1/</link>
+    </item>
+  </channel>
+</rss>

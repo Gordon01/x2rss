@@ -1,7 +1,7 @@
 //! Live checks against real APIs; run with `cargo test -- --ignored`.
 
 use chrono::{Duration, Utc};
-use x2rss_sources::{Bluesky, HackerNews, Http, Lobsters, Mastodon};
+use x2rss_sources::{Bluesky, Feed, HackerNews, Http, Lobsters, Mastodon};
 
 #[tokio::test]
 #[ignore = "network"]
@@ -49,4 +49,29 @@ async fn live_sources() {
     .unwrap();
     assert!(masto.iter().all(|i| i.published_at > since));
     println!("mastodon: {}", masto.len());
+}
+
+#[tokio::test]
+#[ignore = "network"]
+async fn live_feeds() {
+    let http = Http::new(std::env::var("X2RSS_PROXY").ok().as_deref()).unwrap();
+    let since = Utc::now() - Duration::days(7);
+    let feeds = [
+        "https://this-week-in-rust.org/atom.xml",
+        "https://blog.rust-lang.org/feed.xml",
+        "https://blog.rust-lang.org/inside-rust/feed.xml",
+        "https://lwn.net/headlines/rss",
+        "https://www.kernel.org/feeds/kdist.xml",
+        "https://discourse.nixos.org/c/announcements/8.rss",
+        "https://www.phoronix.com/rss.php",
+        "https://simonwillison.net/atom/everything/",
+        "https://huggingface.co/blog/feed.xml",
+        "https://feeds.arstechnica.com/arstechnica/index",
+    ];
+    for url in feeds {
+        let feed = Feed::new("f", url.parse().unwrap());
+        let first = feed.fetch(&http, since).await.unwrap();
+        let second = feed.fetch(&http, since).await.unwrap();
+        println!("{url}: {} items, refetch {}", first.len(), second.len());
+    }
 }

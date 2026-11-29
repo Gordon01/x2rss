@@ -5,7 +5,7 @@ use serde::Deserialize;
 
 use reqwest::Url;
 
-use crate::{Bluesky, Error, HackerNews, Http, Item, Lobsters, Mastodon};
+use crate::{Bluesky, Error, Feed, HackerNews, Http, Item, Lobsters, Mastodon};
 
 /// Configuration of one source instance, as read from the x2rss config file.
 #[derive(Debug, Clone, Deserialize)]
@@ -44,6 +44,17 @@ pub enum SourceKind {
         #[serde(default = "default_mastodon_min_score")]
         min_score: u64,
     },
+    /// RSS 2.0, Atom, or JSON Feed.
+    Rss {
+        url: String,
+        /// Ranking weight for unscored feed items.
+        #[serde(default = "default_weight")]
+        weight: f64,
+    },
+}
+
+fn default_weight() -> f64 {
+    1.0
 }
 
 fn default_mastodon_min_score() -> u64 {
@@ -87,6 +98,11 @@ impl SourceConfig {
                     .fetch(http, since)
                     .await?
             }
+            SourceKind::Rss { url, .. } => {
+                let url = Url::parse(url)
+                    .map_err(|_| Error::Config(format!("invalid feed URL {url:?}")))?;
+                Feed::new(name, url).fetch(http, since).await?
+            }
         };
         if let Some(topic) = &self.topic {
             for item in items.iter_mut().filter(|i| i.topic_hint.is_none()) {
@@ -107,7 +123,8 @@ mod tests {
             {"name": "hn", "kind": "hackernews"},
             {"name": "lob", "kind": "lobsters", "proxy": "socks5h://p:1", "tag_topics": {"rust": "rust"}},
             {"name": "bsky-rust", "kind": "bluesky", "topic": "rust", "queries": ["rustlang"]},
-            {"name": "fosstodon", "kind": "mastodon", "instance": "https://fosstodon.org", "tags": ["rust"]}
+            {"name": "fosstodon", "kind": "mastodon", "instance": "https://fosstodon.org", "tags": ["rust"]},
+            {"name": "lwn", "kind": "rss", "url": "https://lwn.net/headlines/rss", "topic": "linux"}
         ]"#;
         let s: Vec<SourceConfig> = serde_json::from_str(json).unwrap();
         assert!(matches!(
@@ -119,6 +136,7 @@ mod tests {
             matches!(&s[1].kind, SourceKind::Lobsters { tag_topics } if tag_topics["rust"] == "rust")
         );
         assert_eq!(s[2].topic.as_deref(), Some("rust"));
+        assert!(matches!(&s[4].kind, SourceKind::Rss { weight, .. } if *weight == 1.0));
         assert!(
             matches!(&s[2].kind, SourceKind::Bluesky { queries, min_score: 10 } if queries == &["rustlang"])
         );

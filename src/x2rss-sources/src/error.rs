@@ -13,6 +13,9 @@ pub enum Error {
     /// Transport failure.
     #[error(transparent)]
     Http(#[from] reqwest::Error),
+    /// The feed could not be parsed.
+    #[error("invalid feed: {0}")]
+    Feed(String),
     /// The response could not be parsed.
     #[error("invalid response from {source_name}")]
     Parse {

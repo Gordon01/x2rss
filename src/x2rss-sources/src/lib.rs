@@ -2,6 +2,7 @@
 
 mod bluesky;
 mod error;
+mod feed;
 mod hackernews;
 mod http;
 mod item;
@@ -12,8 +13,9 @@ mod text;
 
 pub use bluesky::Bluesky;
 pub use error::Error;
+pub use feed::Feed;
 pub use hackernews::HackerNews;
-pub use http::Http;
+pub use http::{Http, Validators};
 pub use item::Item;
 pub use lobsters::Lobsters;
 pub use mastodon::Mastodon;
