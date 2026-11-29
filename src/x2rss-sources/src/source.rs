@@ -104,6 +104,7 @@ impl SourceConfig {
                 Feed::new(name, url).fetch(http, since).await?
             }
         };
+        dedup_by_id(&mut items);
         if let Some(topic) = &self.topic {
             for item in items.iter_mut().filter(|i| i.topic_hint.is_none()) {
                 item.topic_hint = Some(topic.clone());
@@ -113,9 +114,37 @@ impl SourceConfig {
     }
 }
 
+/// Keeps the first item of each id; paginated listings can repeat items when rankings shift.
+fn dedup_by_id(items: &mut Vec<Item>) {
+    let mut seen = std::collections::HashSet::new();
+    items.retain(|i| seen.insert(i.id.clone()));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dedups_by_id() {
+        let item = |id: &str, title: &str| Item {
+            source: "s".into(),
+            id: id.into(),
+            url: "u".into(),
+            discussion_url: None,
+            title: title.into(),
+            excerpt: String::new(),
+            author: None,
+            published_at: Utc::now(),
+            score: None,
+            comments: None,
+            tags: Vec::new(),
+            topic_hint: None,
+        };
+        let mut items = vec![item("a", "1"), item("b", "2"), item("a", "3")];
+        dedup_by_id(&mut items);
+        let titles: Vec<_> = items.iter().map(|i| i.title.as_str()).collect();
+        assert_eq!(titles, ["1", "2"]);
+    }
 
     #[test]
     fn deserializes() {
