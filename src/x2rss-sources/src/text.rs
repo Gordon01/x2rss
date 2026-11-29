@@ -52,7 +52,11 @@ fn decode_entities(s: &str) -> String {
     while let Some(i) = rest.find('&') {
         out.push_str(&rest[..i]);
         rest = &rest[i..];
-        let Some(end) = rest[..rest.len().min(10)].find(';') else {
+        let Some(end) = rest
+            .char_indices()
+            .take(12)
+            .find_map(|(i, c)| (c == ';').then_some(i))
+        else {
             out.push('&');
             rest = &rest[1..];
             continue;
@@ -120,6 +124,7 @@ mod tests {
             "Hi & bye! x's ' &unknown;"
         );
         assert_eq!(strip_html("a & b"), "a & b");
+        assert_eq!(strip_html("& नमस्ते दुनिया; ok"), "& नमस्ते दुनिया; ok");
     }
 
     #[test]

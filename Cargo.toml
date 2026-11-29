@@ -8,11 +8,13 @@ edition = "2024"
 license = "MIT"
 
 [workspace.dependencies]
+anyhow = "1"
 chrono = { version = "0.4", default-features = false, features = [
   "clock",
   "serde",
   "std",
 ] }
+clap = { version = "4", features = ["derive"] }
 feed-rs = "2"
 reqwest = { version = "0.13", default-features = false, features = [
   "charset",
@@ -25,5 +27,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
 tokio = "1"
+toml = "0.9"
 tracing = "0.1"
+tracing-subscriber = "0.3"
 x2rss-sources = { path = "src/x2rss-sources" }

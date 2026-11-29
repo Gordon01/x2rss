@@ -1,0 +1,136 @@
+# Default sources; see spec/sources.md.
+
+[[sources]]
+name = "hn"
+kind = "hackernews"
+min_score = 100
+
+[[sources]]
+name = "lobsters"
+kind = "lobsters"
+
+[sources.tag_topics]
+rust = "rust"
+linux = "linux"
+nix = "linux"
+unix = "linux"
+ai = "ai"
+ml = "ai"
+hardware = "computers"
+retrocomputing = "computers"
+
+[[sources]]
+name = "bsky-rust"
+kind = "bluesky"
+topic = "rust"
+queries = ["rustlang", "rust language"]
+
+[[sources]]
+name = "bsky-linux"
+kind = "bluesky"
+topic = "linux"
+queries = ["linux kernel", "nixos"]
+
+[[sources]]
+name = "bsky-ai"
+kind = "bluesky"
+topic = "ai"
+queries = ["llm", "open weights"]
+
+[[sources]]
+name = "bsky-computers"
+kind = "bluesky"
+topic = "computers"
+queries = ["cpu", "gpu"]
+
+[[sources]]
+name = "fosstodon-rust"
+kind = "mastodon"
+topic = "rust"
+instance = "https://fosstodon.org"
+tags = ["rust", "rustlang"]
+
+[[sources]]
+name = "fosstodon-linux"
+kind = "mastodon"
+topic = "linux"
+instance = "https://fosstodon.org"
+tags = ["linux", "nixos"]
+
+[[sources]]
+name = "hachyderm-ai"
+kind = "mastodon"
+topic = "ai"
+instance = "https://hachyderm.io"
+tags = ["llm", "ai"]
+
+[[sources]]
+name = "hachyderm-hardware"
+kind = "mastodon"
+topic = "computers"
+instance = "https://hachyderm.io"
+tags = ["hardware"]
+
+[[sources]]
+name = "mastodon-social"
+kind = "mastodon"
+instance = "https://mastodon.social"
+tags = ["technology"]
+
+[[sources]]
+name = "twir"
+kind = "rss"
+topic = "rust"
+url = "https://this-week-in-rust.org/atom.xml"
+
+[[sources]]
+name = "rust-blog"
+kind = "rss"
+topic = "rust"
+url = "https://blog.rust-lang.org/feed.xml"
+
+[[sources]]
+name = "inside-rust"
+kind = "rss"
+topic = "rust"
+url = "https://blog.rust-lang.org/inside-rust/feed.xml"
+
+[[sources]]
+name = "lwn"
+kind = "rss"
+topic = "linux"
+url = "https://lwn.net/headlines/rss"
+
+[[sources]]
+name = "kernel"
+kind = "rss"
+topic = "linux"
+url = "https://www.kernel.org/feeds/kdist.xml"
+
+[[sources]]
+name = "nixos-announce"
+kind = "rss"
+topic = "linux"
+url = "https://discourse.nixos.org/c/announcements/8.rss"
+
+[[sources]]
+name = "phoronix"
+kind = "rss"
+url = "https://www.phoronix.com/rss.php"
+
+[[sources]]
+name = "simonw"
+kind = "rss"
+topic = "ai"
+url = "https://simonwillison.net/atom/everything/"
+
+[[sources]]
+name = "hf-blog"
+kind = "rss"
+topic = "ai"
+url = "https://huggingface.co/blog/feed.xml"
+
+[[sources]]
+name = "ars"
+kind = "rss"
+url = "https://feeds.arstechnica.com/arstechnica/index"
