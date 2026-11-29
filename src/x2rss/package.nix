@@ -26,5 +26,6 @@
         default = x2rss;
         inherit x2rss;
       };
+      checks = { inherit x2rss; };
     };
 }
