@@ -1,0 +1,10 @@
+[package]
+name = "x2rss"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Daily per-topic RSS digests of tech news"
+homepage = "https://github.com/Gordon01/x2rss"
+repository = "https://github.com/Gordon01/x2rss"
+
+[dependencies]
