@@ -50,7 +50,7 @@ Normalized score per item:
 - Feeds: `weight × 0.5`.
 - Bonus: +0.25 per additional source that linked the same URL.
 
-Per topic: final rank = `normalized score × (0.5 + interest / 10)`; items with `interest < classify.min_interest` (default 4) are dropped; take the top `posts_per_digest` (default 10). Near-duplicate titles within a topic are collapsed.
+Per topic: final rank = `normalized score × (0.5 + interest / 10)`; items with `interest < digest.min_interest` (default 4) are dropped; take the top `posts_per_digest` (default 10). Near-duplicate titles within a topic are collapsed.
 
 ## 4. Summarize (daily)
 
