@@ -53,7 +53,7 @@ pub fn request(topics: &BTreeMap<String, Topic>, c: &Candidate) -> ChatRequest {
         .collect();
     let system = format!(
         "You classify tech news items for a technical reader.\nTopics:\n{topic_list}\
-         Return the matching topics (zero or more) and interest 0-10: how novel and significant \
+         Return at most 2 matching topics, the primary one first, or none; and interest 0-10: how novel and significant \
          the item is for an engineer. Jokes, opinions without news, politics, and personal posts \
          get 0-2 and usually no topic."
     );
@@ -78,7 +78,11 @@ fn schema(topics: &BTreeMap<String, Topic>) -> Value {
     json!({
         "type": "object",
         "properties": {
-            "topics": {"type": "array", "items": {"enum": topics.keys().collect::<Vec<_>>()}},
+            "topics": {
+                "type": "array",
+                "items": {"enum": topics.keys().collect::<Vec<_>>()},
+                "maxItems": 2,
+            },
             "interest": {"type": "integer", "minimum": 0, "maximum": 10},
         },
         "required": ["topics", "interest"],
@@ -95,7 +99,7 @@ pub fn parse(topics: &BTreeMap<String, Topic>, output: &str) -> Option<Classific
     let raw: Raw = serde_json::from_str(output.trim()).ok()?;
     let mut found: Vec<String> = Vec::new();
     for t in raw.topics {
-        if topics.contains_key(&t) && !found.contains(&t) {
+        if topics.contains_key(&t) && !found.contains(&t) && found.len() < 2 {
             found.push(t);
         }
     }
@@ -172,10 +176,10 @@ mod tests {
     fn parses_output() {
         let c = parse(
             &topics(),
-            r#" {"topics": ["rust", "go", "rust"], "interest": 12} "#,
+            r#" {"topics": ["rust", "go", "rust", "ai", "ai"], "interest": 12} "#,
         )
         .unwrap();
-        assert_eq!(c.topics, ["rust"]);
+        assert_eq!(c.topics, ["rust", "ai"]);
         assert_eq!(c.interest, 10);
         assert!(parse(&topics(), "not json").is_none());
     }
