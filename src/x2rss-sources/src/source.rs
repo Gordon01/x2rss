@@ -9,6 +9,7 @@ use crate::{Bluesky, Error, Feed, HackerNews, Http, Item, Lobsters, Mastodon};
 
 /// Configuration of one source instance, as read from the x2rss config file.
 #[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct SourceConfig {
     /// Unique instance name, e.g. `hn`.
     pub name: String,
@@ -22,7 +23,7 @@ pub struct SourceConfig {
 
 /// Source kind and its options.
 #[derive(Debug, Clone, Deserialize)]
-#[serde(tag = "kind", rename_all = "lowercase")]
+#[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
 pub enum SourceKind {
     Hackernews {
         #[serde(default = "default_hn_min_score")]
