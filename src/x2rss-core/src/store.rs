@@ -1,11 +1,13 @@
+use std::collections::HashMap;
 use std::path::Path;
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use rusqlite::{Connection, OptionalExtension, params};
 use x2rss_sources::{Item, Validators};
 
 use crate::canonical_url;
 use crate::classify::{Candidate, Classification};
+use crate::digest::{DigestCandidate, Observation, StoredDigest};
 
 /// Storage errors.
 #[derive(Debug, thiserror::Error)]
@@ -68,6 +70,25 @@ CREATE TABLE classifications (
     interest INTEGER NOT NULL,
     classified_at TEXT NOT NULL
 );
+"#,
+    r#"
+CREATE TABLE digests (
+    topic TEXT NOT NULL,
+    date TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    summary TEXT,
+    html TEXT NOT NULL,
+    PRIMARY KEY (topic, date)
+);
+CREATE TABLE digest_items (
+    topic TEXT NOT NULL,
+    date TEXT NOT NULL,
+    item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    PRIMARY KEY (topic, date, item_id),
+    FOREIGN KEY (topic, date) REFERENCES digests(topic, date) ON DELETE CASCADE
+);
+CREATE INDEX digest_items_item ON digest_items(item_id);
 "#,
 ];
 
@@ -342,6 +363,122 @@ impl Store {
         Ok(())
     }
 
+    /// Returns classified, on-topic items first seen at or after `since` that are not part of
+    /// a digest for another date than `date`.
+    pub fn digest_candidates(
+        &self,
+        since: DateTime<Utc>,
+        date: NaiveDate,
+    ) -> Result<Vec<DigestCandidate>, Error> {
+        let mut stmt = self.conn.prepare(
+            "SELECT i.id, i.title, i.url, i.excerpt, i.author, i.published_at, c.topics, c.interest,
+                    o.source, o.score, o.comments, o.discussion_url
+             FROM items i
+             JOIN classifications c ON c.item_id = i.id
+             JOIN observations o ON o.item_id = i.id
+             WHERE i.first_seen >= ?1 AND c.topics != '[]'
+               AND NOT EXISTS (SELECT 1 FROM digest_items d WHERE d.item_id = i.id AND d.date != ?2)
+             ORDER BY i.id, o.source",
+        )?;
+        let mut rows = stmt.query(params![since, date])?;
+        let mut out: Vec<DigestCandidate> = Vec::new();
+        while let Some(r) = rows.next()? {
+            let id: i64 = r.get(0)?;
+            let obs = Observation {
+                source: r.get(8)?,
+                score: r.get::<_, Option<i64>>(9)?.map(|s| s.max(0) as u64),
+                comments: r.get::<_, Option<i64>>(10)?.map(|s| s.max(0) as u64),
+                discussion_url: r.get(11)?,
+            };
+            if let Some(last) = out.last_mut().filter(|c| c.item_id == id) {
+                last.observations.push(obs);
+                continue;
+            }
+            let topics: String = r.get(6)?;
+            out.push(DigestCandidate {
+                item_id: id,
+                title: r.get(1)?,
+                url: r.get(2)?,
+                excerpt: r.get(3)?,
+                author: r.get(4)?,
+                published_at: r.get(5)?,
+                topics: serde_json::from_str(&topics).unwrap_or_default(),
+                interest: r.get::<_, i64>(7)?.clamp(0, 10) as u8,
+                observations: vec![obs],
+            });
+        }
+        Ok(out)
+    }
+
+    /// Scores observed per source since `since`, for normalization.
+    pub fn source_scores(&self, since: DateTime<Utc>) -> Result<HashMap<String, Vec<u64>>, Error> {
+        let mut stmt = self.conn.prepare(
+            "SELECT source, score FROM observations WHERE score IS NOT NULL AND last_seen >= ?1",
+        )?;
+        let mut rows = stmt.query([since])?;
+        let mut out: HashMap<String, Vec<u64>> = HashMap::new();
+        while let Some(r) = rows.next()? {
+            out.entry(r.get(0)?)
+                .or_default()
+                .push(r.get::<_, i64>(1)?.max(0) as u64);
+        }
+        Ok(out)
+    }
+
+    /// Creation time of the latest digest for a date before `date`.
+    pub fn previous_digest_time(&self, date: NaiveDate) -> Result<Option<DateTime<Utc>>, Error> {
+        Ok(self.conn.query_row(
+            "SELECT MAX(created_at) FROM digests WHERE date < ?1",
+            [date],
+            |r| r.get(0),
+        )?)
+    }
+
+    /// Stores the digest of `topic` for `date`, replacing an earlier one for the same date.
+    pub fn save_digest(
+        &mut self,
+        topic: &str,
+        date: NaiveDate,
+        summary: Option<&str>,
+        html: &str,
+        item_ids: &[i64],
+        now: DateTime<Utc>,
+    ) -> Result<(), Error> {
+        let tx = self.conn.transaction()?;
+        tx.execute(
+            "DELETE FROM digests WHERE topic = ?1 AND date = ?2",
+            params![topic, date],
+        )?;
+        tx.execute(
+            "INSERT INTO digests (topic, date, created_at, summary, html) VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![topic, date, now, summary, html],
+        )?;
+        for (pos, id) in item_ids.iter().enumerate() {
+            tx.execute(
+                "INSERT INTO digest_items (topic, date, item_id, position) VALUES (?1, ?2, ?3, ?4)",
+                params![topic, date, id, pos as i64],
+            )?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Latest `limit` digests of `topic`, newest first.
+    pub fn digests(&self, topic: &str, limit: usize) -> Result<Vec<StoredDigest>, Error> {
+        let mut stmt = self.conn.prepare(
+            "SELECT date, created_at, html FROM digests WHERE topic = ?1 ORDER BY date DESC LIMIT ?2",
+        )?;
+        let rows = stmt.query_map(params![topic, limit as i64], |r| {
+            Ok(StoredDigest {
+                topic: topic.to_owned(),
+                date: r.get(0)?,
+                created_at: r.get(1)?,
+                html: r.get(2)?,
+            })
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
     /// Number of distinct stored items.
     pub fn item_count(&self) -> Result<u64, Error> {
         Ok(self
@@ -514,6 +651,69 @@ mod tests {
             .unwrap();
         let titles: Vec<_> = c.iter().map(|c| c.title.as_str()).collect();
         assert_eq!(titles, ["title 1", "title 3", "title 4", "title 2"]);
+    }
+
+    #[test]
+    fn stores_digests() {
+        let mut s = Store::open_in_memory().unwrap();
+        let now = Utc::now();
+        let hn = [
+            item("hn", "1", "https://a.dev/1", 10),
+            item("hn", "2", "https://a.dev/2", 20),
+        ];
+        s.record_items("hn", &hn, now).unwrap();
+        s.record_items(
+            "lobsters",
+            &[item("lobsters", "x", "https://a.dev/1", 7)],
+            now,
+        )
+        .unwrap();
+        let mut ids: Vec<i64> = s
+            .classification_candidates(now - TimeDelta::hours(1), 10)
+            .unwrap()
+            .iter()
+            .map(|c| c.item_id)
+            .collect();
+        ids.sort();
+        let on_topic = Classification {
+            topics: vec!["rust".into()],
+            interest: 7,
+        };
+        let off_topic = Classification {
+            topics: vec![],
+            interest: 1,
+        };
+        s.save_classification(ids[0], "m", &on_topic, now).unwrap();
+        s.save_classification(ids[1], "m", &off_topic, now).unwrap();
+
+        let d1 = NaiveDate::from_ymd_opt(2026, 11, 30).unwrap();
+        let d2 = d1.succ_opt().unwrap();
+        let since = now - TimeDelta::hours(1);
+        let c = s.digest_candidates(since, d1).unwrap();
+        assert_eq!(c.len(), 1, "off-topic item excluded");
+        assert_eq!(c[0].observations.len(), 2);
+        assert_eq!(c[0].topics, ["rust"]);
+
+        s.save_digest("rust", d1, Some("sum"), "<p>a</p>", &[c[0].item_id], now)
+            .unwrap();
+        s.save_digest("rust", d1, None, "<p>b</p>", &[c[0].item_id], now)
+            .unwrap();
+        assert_eq!(
+            s.digest_candidates(since, d1).unwrap().len(),
+            1,
+            "same date re-run"
+        );
+        assert!(
+            s.digest_candidates(since, d2).unwrap().is_empty(),
+            "published earlier"
+        );
+        assert_eq!(s.previous_digest_time(d2).unwrap(), Some(now));
+        assert_eq!(s.previous_digest_time(d1).unwrap(), None);
+
+        let stored = s.digests("rust", 10).unwrap();
+        assert_eq!(stored.len(), 1);
+        assert_eq!(stored[0].html, "<p>b</p>");
+        assert_eq!(s.source_scores(since).unwrap()["hn"].len(), 2);
     }
 
     #[test]

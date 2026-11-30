@@ -2,6 +2,8 @@
 
 mod canonical;
 pub mod classify;
+pub mod digest;
+pub mod feed;
 pub mod llm;
 mod store;
 
