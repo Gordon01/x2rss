@@ -8,6 +8,11 @@
         version = (fromTOML (builtins.readFile ../../Cargo.toml)).workspace.package.version;
         src = ../..;
         cargoLock.lockFile = ../../Cargo.lock;
+        nativeBuildInputs = [ pkgs.pkg-config ];
+        buildInputs = [
+          pkgs.aws-lc
+          pkgs.sqlite
+        ];
         cargoBuildFlags = [
           "-p"
           "x2rss"
