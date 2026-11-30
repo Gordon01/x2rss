@@ -19,7 +19,7 @@ Classification runs right after each fetch, so the CPU cost is spread over the d
 
 ### Candidates
 
-Unclassified items first seen within `fetch_window`, ordered by: has a topic hint, then highest source score. At most `classify.limit` (default 40) per run; the rest wait for the next run.
+Unclassified items first seen within `fetch_window`. Unscored items (curated feeds) come first, then items by score relative to the average score of their source, so sources with different scales compete fairly. Items that never make the cut age out of the window unclassified and are not published. At most `classify.limit` (default 40) per run; the rest wait for the next run.
 
 ### Pre-filter (no LLM)
 

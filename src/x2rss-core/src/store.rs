@@ -270,19 +270,29 @@ impl Store {
         Ok(())
     }
 
-    /// Returns unclassified items first seen at or after `since`: hinted first, then by score.
+    /// Returns unclassified items first seen at or after `since`.
+    ///
+    /// Unscored items (curated feeds) come first, then items by score relative to the average
+    /// score of their source, so that sources with different scales compete fairly.
     pub fn classification_candidates(
         &self,
         since: DateTime<Utc>,
         limit: usize,
     ) -> Result<Vec<Candidate>, Error> {
         let mut stmt = self.conn.prepare(
-            "SELECT i.id, i.title, i.excerpt, group_concat(o.source, ','), max(o.topic_hint), max(o.score)
-             FROM items i JOIN observations o ON o.item_id = i.id
+            "WITH source_avg AS (
+                 SELECT source, MAX(AVG(score), 1.0) AS avg FROM observations
+                 WHERE score IS NOT NULL GROUP BY source
+             )
+             SELECT i.id, i.title, i.excerpt, group_concat(o.source, ','), max(o.topic_hint), max(o.score),
+                    max(o.score * 1.0 / a.avg) AS relative
+             FROM items i
+             JOIN observations o ON o.item_id = i.id
+             LEFT JOIN source_avg a ON a.source = o.source
              WHERE i.first_seen >= ?1
                AND NOT EXISTS (SELECT 1 FROM classifications c WHERE c.item_id = i.id)
              GROUP BY i.id
-             ORDER BY max(o.topic_hint) IS NOT NULL DESC, max(o.score) DESC, i.id
+             ORDER BY relative IS NOT NULL, relative DESC, i.id
              LIMIT ?2",
         )?;
         let rows = stmt.query_map(params![since, limit as i64], |r| {
@@ -483,6 +493,27 @@ mod tests {
                 .title,
             "title 2"
         );
+    }
+
+    #[test]
+    fn ranks_candidates_relative_to_source() {
+        let mut s = Store::open_in_memory().unwrap();
+        let now = Utc::now();
+        let big = [
+            item("hn", "1", "https://a.dev/1", 1000),
+            item("hn", "2", "https://a.dev/2", 10),
+        ];
+        let small = [
+            item("masto", "3", "https://b.dev/3", 5),
+            item("masto", "4", "https://b.dev/4", 1),
+        ];
+        s.record_items("hn", &big, now).unwrap();
+        s.record_items("masto", &small, now).unwrap();
+        let c = s
+            .classification_candidates(now - TimeDelta::hours(1), 10)
+            .unwrap();
+        let titles: Vec<_> = c.iter().map(|c| c.title.as_str()).collect();
+        assert_eq!(titles, ["title 1", "title 3", "title 4", "title 2"]);
     }
 
     #[test]
