@@ -360,6 +360,7 @@ mod tests {
             &[("hn", Some(1)), ("lobsters", Some(2))],
         );
         let topic = Topic {
+            title: Some("Rust".into()),
             description: "Rust news".into(),
         };
         let r = summary_request("rust", &topic, &[&c]);

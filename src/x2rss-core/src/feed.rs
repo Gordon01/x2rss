@@ -5,7 +5,13 @@ use chrono::{DateTime, Utc};
 use crate::digest::{StoredDigest, escape};
 
 /// Renders an Atom feed of one topic's digests, newest first.
-pub fn atom(topic: &str, public_url: &str, digests: &[StoredDigest], now: DateTime<Utc>) -> String {
+pub fn atom(
+    topic: &str,
+    topic_title: &str,
+    public_url: &str,
+    digests: &[StoredDigest],
+    now: DateTime<Utc>,
+) -> String {
     let base = public_url.trim_end_matches('/');
     let self_url = format!("{base}/{topic}.xml");
     let updated = digests.first().map_or(now, |d| d.created_at);
@@ -19,7 +25,7 @@ pub fn atom(topic: &str, public_url: &str, digests: &[StoredDigest], now: DateTi
          <link rel=\"self\" href=\"{self_url}\"/>\n\
          <updated>{updated}</updated>\n\
          <generator uri=\"https://github.com/Gordon01/x2rss\">x2rss</generator>\n",
-        title = escape(&feed_title(topic)),
+        title = escape(&feed_title(topic_title)),
         topic = escape(topic),
         self_url = escape(&self_url),
         updated = updated.to_rfc3339(),
@@ -34,7 +40,7 @@ pub fn atom(topic: &str, public_url: &str, digests: &[StoredDigest], now: DateTi
              <author><name>x2rss</name></author>\n\
              <content type=\"html\">{content}</content>\n\
              </entry>\n",
-            title = escape(&format!("{} digest — {}", capitalize(topic), d.date)),
+            title = escape(&format!("{} digest — {}", topic_title, d.date)),
             date = d.date,
             topic = escape(topic),
             updated = d.created_at.to_rfc3339(),
@@ -46,18 +52,19 @@ pub fn atom(topic: &str, public_url: &str, digests: &[StoredDigest], now: DateTi
 }
 
 /// Renders an OPML list of all topic feeds.
-pub fn opml<'a>(topics: impl IntoIterator<Item = &'a str>, public_url: &str) -> String {
+pub fn opml<'a>(topics: impl IntoIterator<Item = (&'a str, &'a str)>, public_url: &str) -> String {
     let base = public_url.trim_end_matches('/');
     let mut xml = String::from(
         "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<opml version=\"2.0\">\n\
          <head><title>x2rss</title></head>\n<body>\n",
     );
-    for t in topics {
+    for (topic, title) in topics {
         let _ = writeln!(
             xml,
-            "<outline type=\"rss\" text=\"{title}\" title=\"{title}\" xmlUrl=\"{url}\"/>",
-            title = escape(&feed_title(t)),
-            url = escape(&format!("{base}/{t}.xml")),
+            "<outline type=\"rss\" text=\"{text}\" title=\"{title}\" xmlUrl=\"{url}\"/>",
+            text = escape(title),
+            title = escape(title),
+            url = escape(&format!("{base}/{topic}.xml")),
         );
     }
     xml.push_str("</body>\n</opml>\n");
@@ -93,7 +100,7 @@ mod tests {
             created_at: now,
             html: "<p>a & b</p>".into(),
         };
-        let xml = atom("rust", "http://1.2.3.4/", &[d], now);
+        let xml = atom("rust", "Rust", "http://1.2.3.4/", &[d], now);
         assert!(xml.contains("<title>x2rss: Rust</title>"));
         assert!(xml.contains("<link rel=\"self\" href=\"http://1.2.3.4/rust.xml\"/>"));
         assert!(xml.contains("<id>tag:x2rss,2026-11-30:rust</id>"));
@@ -104,8 +111,8 @@ mod tests {
 
     #[test]
     fn renders_opml() {
-        let xml = opml(["ai", "rust"], "http://h");
+        let xml = opml([("ai", "AI"), ("rust", "Rust")], "http://h");
         assert!(xml.contains("xmlUrl=\"http://h/ai.xml\""));
-        assert!(xml.contains("text=\"x2rss: Rust\""));
+        assert!(xml.contains("text=\"Rust\""));
     }
 }

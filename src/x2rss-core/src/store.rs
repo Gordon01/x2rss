@@ -365,11 +365,7 @@ impl Store {
 
     /// Returns classified, on-topic items first seen at or after `since` that are not part of
     /// a digest for another date than `date`.
-    pub fn digest_candidates(
-        &self,
-        since: DateTime<Utc>,
-        date: NaiveDate,
-    ) -> Result<Vec<DigestCandidate>, Error> {
+    pub fn digest_candidates(&self, since: DateTime<Utc>) -> Result<Vec<DigestCandidate>, Error> {
         let mut stmt = self.conn.prepare(
             "SELECT i.id, i.title, i.url, i.excerpt, i.author, i.published_at, c.topics, c.interest,
                     o.source, o.score, o.comments, o.discussion_url
@@ -377,10 +373,10 @@ impl Store {
              JOIN classifications c ON c.item_id = i.id
              JOIN observations o ON o.item_id = i.id
              WHERE i.first_seen >= ?1 AND c.topics != '[]'
-               AND NOT EXISTS (SELECT 1 FROM digest_items d WHERE d.item_id = i.id AND d.date != ?2)
+               AND NOT EXISTS (SELECT 1 FROM digest_items d WHERE d.item_id = i.id)
              ORDER BY i.id, o.source",
         )?;
-        let mut rows = stmt.query(params![since, date])?;
+        let mut rows = stmt.query(params![since])?;
         let mut out: Vec<DigestCandidate> = Vec::new();
         while let Some(r) = rows.next()? {
             let id: i64 = r.get(0)?;
@@ -689,7 +685,7 @@ mod tests {
         let d1 = NaiveDate::from_ymd_opt(2026, 11, 30).unwrap();
         let d2 = d1.succ_opt().unwrap();
         let since = now - TimeDelta::hours(1);
-        let c = s.digest_candidates(since, d1).unwrap();
+        let c = s.digest_candidates(since).unwrap();
         assert_eq!(c.len(), 1, "off-topic item excluded");
         assert_eq!(c[0].observations.len(), 2);
         assert_eq!(c[0].topics, ["rust"]);
@@ -698,14 +694,9 @@ mod tests {
             .unwrap();
         s.save_digest("rust", d1, None, "<p>b</p>", &[c[0].item_id], now)
             .unwrap();
-        assert_eq!(
-            s.digest_candidates(since, d1).unwrap().len(),
-            1,
-            "same date re-run"
-        );
         assert!(
-            s.digest_candidates(since, d2).unwrap().is_empty(),
-            "published earlier"
+            s.digest_candidates(since).unwrap().is_empty(),
+            "saving a digest marks the item published"
         );
         assert_eq!(s.previous_digest_time(d2).unwrap(), Some(now));
         assert_eq!(s.previous_digest_time(d1).unwrap(), None);

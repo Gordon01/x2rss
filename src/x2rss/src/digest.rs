@@ -23,10 +23,8 @@ pub async fn run(
     date: NaiveDate,
 ) -> anyhow::Result<()> {
     let now = Utc::now();
-    let since = store
-        .previous_digest_time(date)?
-        .unwrap_or(now - FIRST_WINDOW);
-    let candidates = store.digest_candidates(since, date)?;
+    let since = now - FIRST_WINDOW;
+    let candidates = store.digest_candidates(since)?;
     let ranking = Ranking::new(
         &store.source_scores(now - SCORE_HISTORY)?,
         config.source_weights(),
@@ -102,14 +100,25 @@ pub fn render(store: &Store, config: &Config, dir: &Path) -> anyhow::Result<()> 
     let now = Utc::now();
     for name in config.topics.keys() {
         let digests = store.digests(name, config.digest.feed_days)?;
+        let title = config
+            .topics
+            .get(name)
+            .and_then(|topic| topic.title.as_deref())
+            .unwrap_or(name);
         write_atomic(
             &dir.join(format!("{name}.xml")),
-            &feed::atom(name, &config.public_url, &digests, now),
+            &feed::atom(name, title, &config.public_url, &digests, now),
         )?;
     }
     write_atomic(
         &dir.join("index.opml"),
-        &feed::opml(config.topics.keys().map(String::as_str), &config.public_url),
+        &feed::opml(
+            config
+                .topics
+                .iter()
+                .map(|(name, topic)| (name.as_str(), topic.title.as_deref().unwrap_or(name))),
+            &config.public_url,
+        ),
     )?;
     println!("feeds written to {}", dir.display());
     Ok(())

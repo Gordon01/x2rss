@@ -12,6 +12,7 @@ const DEFAULT_CONFIG: &str = include_str!("../../../config/default.toml");
 
 /// x2rss configuration file.
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Config {
     /// Directory for the database; see [`Config::state_dir`].
     state_dir: Option<PathBuf>,
@@ -32,6 +33,7 @@ pub struct Config {
 
 /// Digest settings.
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DigestSection {
     /// Items per topic digest.
     #[serde(default = "default_posts_per_digest")]
@@ -71,6 +73,7 @@ fn default_feed_days() -> usize {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct LlmSection {
     #[serde(default = "default_server")]
     server: PathBuf,
@@ -83,6 +86,7 @@ struct LlmSection {
 
 /// Classification settings.
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ClassifySection {
     /// Items classified per run.
     #[serde(default = "default_classify_limit")]

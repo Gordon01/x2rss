@@ -7,7 +7,10 @@ use crate::llm::ChatRequest;
 
 /// A digest topic.
 #[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Topic {
+    /// Human title used in the feed.
+    pub title: Option<String>,
     /// Natural-language description used in prompts.
     pub description: String,
 }
@@ -120,6 +123,7 @@ mod tests {
                 (
                     n.to_owned(),
                     Topic {
+                        title: Some(n.to_uppercase()),
                         description: format!("{n} news"),
                     },
                 )

@@ -1,18 +1,23 @@
 # Built-in configuration; see spec/.
 
 [topics.it]
+title = "IT"
 description = "IT industry news: companies, products, infrastructure, security incidents."
 
 [topics.computers]
+title = "Computers"
 description = "Hardware: CPUs, GPUs, devices, benchmarks, retro and maker computing."
 
 [topics.ai]
+title = "AI"
 description = "AI and ML: model releases, research, tools, open-weight models."
 
 [topics.rust]
+title = "Rust"
 description = "Rust language: releases, compiler work, notable crates and projects."
 
 [topics.linux]
+title = "Linux"
 description = "Linux kernel, distributions, desktop, NixOS, open-source tooling."
 
 [[sources]]
