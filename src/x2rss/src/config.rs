@@ -15,6 +15,9 @@ const DEFAULT_CONFIG: &str = include_str!("../../../config/default.toml");
 pub struct Config {
     /// Directory for the database; see [`Config::state_dir`].
     state_dir: Option<PathBuf>,
+    /// Public base URL of the feeds, used in Atom self links and OPML.
+    #[serde(default = "default_public_url")]
+    pub public_url: String,
     /// Proxy for all sources unless a source sets its own.
     pub proxy: Option<String>,
     #[serde(default)]
@@ -23,6 +26,48 @@ pub struct Config {
     llm: Option<LlmSection>,
     #[serde(default)]
     pub classify: ClassifySection,
+    #[serde(default)]
+    pub digest: DigestSection,
+}
+
+/// Digest settings.
+#[derive(Debug, Deserialize)]
+pub struct DigestSection {
+    /// Items per topic digest.
+    #[serde(default = "default_posts_per_digest")]
+    pub posts_per_digest: usize,
+    /// Minimum LLM interest for publication.
+    #[serde(default = "default_min_interest")]
+    pub min_interest: u8,
+    /// Days of digests kept in each feed.
+    #[serde(default = "default_feed_days")]
+    pub feed_days: usize,
+}
+
+impl Default for DigestSection {
+    fn default() -> Self {
+        Self {
+            posts_per_digest: default_posts_per_digest(),
+            min_interest: default_min_interest(),
+            feed_days: default_feed_days(),
+        }
+    }
+}
+
+fn default_public_url() -> String {
+    "http://localhost".into()
+}
+
+fn default_posts_per_digest() -> usize {
+    10
+}
+
+fn default_min_interest() -> u8 {
+    4
+}
+
+fn default_feed_days() -> usize {
+    30
 }
 
 #[derive(Debug, Deserialize)]
@@ -102,6 +147,17 @@ impl Config {
             .unwrap_or_else(|| PathBuf::from("x2rss-state"))
     }
 
+    /// Ranking weights of unscored sources.
+    pub fn source_weights(&self) -> std::collections::HashMap<String, f64> {
+        self.sources
+            .iter()
+            .filter_map(|s| match s.kind {
+                x2rss_sources::SourceKind::Rss { weight, .. } => Some((s.name.clone(), weight)),
+                _ => None,
+            })
+            .collect()
+    }
+
     /// LLM settings; `model` and `server` override the config file.
     pub fn llm(&self, model: Option<&Path>, server: Option<&Path>) -> anyhow::Result<LlmConfig> {
         let section = self.llm.as_ref();
@@ -132,6 +188,8 @@ mod tests {
         assert_eq!(c.topics.len(), 5);
         assert!(c.proxy.is_none());
         assert_eq!(c.classify.limit, 40);
+        assert_eq!(c.digest.posts_per_digest, 10);
+        assert_eq!(c.source_weights()["lwn"], 1.0);
         assert!(c.llm(None, None).is_err());
         let llm = c.llm(Some(Path::new("/m.gguf")), None).unwrap();
         assert_eq!(llm.server, Path::new("llama-server"));

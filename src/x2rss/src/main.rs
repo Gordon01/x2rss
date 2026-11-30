@@ -1,5 +1,6 @@
 mod classify;
 mod config;
+mod digest;
 mod fetch;
 mod probe;
 
@@ -65,6 +66,23 @@ enum Command {
         #[arg(long)]
         llama_server: Option<PathBuf>,
     },
+    /// Build today's digests and rewrite the feeds.
+    Digest {
+        /// Digest date; defaults to today (UTC).
+        #[arg(long)]
+        date: Option<chrono::NaiveDate>,
+        /// Skip LLM summaries.
+        #[arg(long)]
+        no_summary: bool,
+        /// GGUF model; overrides `llm.model`.
+        #[arg(long)]
+        model: Option<PathBuf>,
+        /// `llama-server` executable; overrides `llm.server`.
+        #[arg(long)]
+        llama_server: Option<PathBuf>,
+    },
+    /// Rewrite the feeds from stored digests.
+    Render,
     /// Show the status of recent source runs.
     Sources,
 }
@@ -91,9 +109,11 @@ async fn main() -> ExitCode {
 
 async fn run(cli: Cli) -> anyhow::Result<ExitCode> {
     let config = Config::load(cli.config.as_deref())?;
+    let state_dir = config.state_dir(cli.state_dir.as_deref());
+    let feeds_dir = state_dir.join("feeds");
     let open_store = || -> anyhow::Result<Store> {
-        let dir = config.state_dir(cli.state_dir.as_deref());
-        std::fs::create_dir_all(&dir).with_context(|| format!("creating {}", dir.display()))?;
+        let dir = &state_dir;
+        std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
         let path = dir.join("state.db");
         Store::open(&path).with_context(|| format!("opening {}", path.display()))
     };
@@ -165,6 +185,27 @@ async fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             } else {
                 ExitCode::from(EXIT_PARTIAL)
             })
+        }
+        Command::Digest {
+            date,
+            no_summary,
+            model,
+            llama_server,
+        } => {
+            let llm = if no_summary {
+                None
+            } else {
+                Some(config.llm(model.as_deref(), llama_server.as_deref())?)
+            };
+            let mut store = open_store()?;
+            let date = date.unwrap_or_else(|| Utc::now().date_naive());
+            digest::run(&mut store, &config, llm.as_ref(), date).await?;
+            digest::render(&store, &config, &feeds_dir)?;
+            Ok(ExitCode::SUCCESS)
+        }
+        Command::Render => {
+            digest::render(&open_store()?, &config, &feeds_dir)?;
+            Ok(ExitCode::SUCCESS)
         }
         Command::Sources => {
             let store = open_store()?;
