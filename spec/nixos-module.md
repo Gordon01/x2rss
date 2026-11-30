@@ -15,7 +15,7 @@ Exported as `nixosModules.default`; options under `services.x2rss`. The module r
 | `digestSchedule` | `"*-*-* 05:00:00"` | systemd `OnCalendar` for the digest. |
 | `digest.postsPerDigest` | `10` | Items per daily digest item. |
 | `classify.limit` | `40` | Items classified per fetch run. |
-| `classify.minInterest` | `4` | Minimum interest for publication. |
+| `digest.minInterest` | `4` | Minimum interest for publication. |
 | `digest.feedDays` | `30` | Days kept in each feed. |
 | `digest.misc` | `false` | Publish unclassified items to a `misc` feed. |
 | `llm.package` | `pkgs.llama-cpp` | llama.cpp build. |
