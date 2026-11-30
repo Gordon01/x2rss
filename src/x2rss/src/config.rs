@@ -113,14 +113,49 @@ fn default_classify_limit() -> usize {
     40
 }
 
+fn merge_toml(default: &mut toml::Value, user: toml::Value) {
+    let toml::Value::Table(d) = default else {
+        return;
+    };
+    let toml::Value::Table(u) = user else {
+        return;
+    };
+    for (key, value) in u {
+        if key == "topics" || key == "sources" {
+            d.insert(key, value);
+            continue;
+        }
+        match (d.get_mut(&key), value) {
+            (Some(toml::Value::Table(existing)), toml::Value::Table(incoming)) => {
+                let mut nested = toml::Value::Table(existing.clone());
+                merge_toml(&mut nested, toml::Value::Table(incoming));
+                *existing = match nested {
+                    toml::Value::Table(t) => t,
+                    _ => unreachable!(),
+                };
+            }
+            (_, incoming) => {
+                d.insert(key, incoming);
+            }
+        }
+    }
+}
+
 impl Config {
-    /// Loads `path`, or the built-in defaults if `None`.
+    /// Loads `path`, merging it over the built-in defaults if `Some`.
     pub fn load(path: Option<&Path>) -> anyhow::Result<Self> {
         let config: Self = match path {
             Some(p) => {
                 let text = std::fs::read_to_string(p)
                     .with_context(|| format!("reading {}", p.display()))?;
-                toml::from_str(&text).with_context(|| format!("parsing {}", p.display()))?
+                let mut default: toml::Value =
+                    toml::from_str(DEFAULT_CONFIG).context("parsing built-in config")?;
+                let user: toml::Value =
+                    toml::from_str(&text).with_context(|| format!("parsing {}", p.display()))?;
+                merge_toml(&mut default, user);
+                default
+                    .try_into()
+                    .context("merging built-in and user config")?
             }
             None => toml::from_str(DEFAULT_CONFIG).context("parsing built-in config")?,
         };
@@ -180,6 +215,41 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn layers_user_over_defaults() {
+        let dir = std::env::temp_dir().join(format!("x2rss-config-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("config.toml");
+        std::fs::write(
+            &p,
+            "public_url = \"http://example:7337\"\n[digest]\nposts_per_digest = 3\n",
+        )
+        .unwrap();
+        let c = Config::load(Some(&p)).unwrap();
+        assert_eq!(c.public_url, "http://example:7337");
+        assert_eq!(c.digest.posts_per_digest, 3);
+        assert_eq!(c.digest.feed_days, 30);
+        assert_eq!(c.topics.len(), 5);
+        assert!(c.sources.len() > 10);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn replaces_sources_and_topics() {
+        let dir = std::env::temp_dir().join(format!("x2rss-config-replace-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("config.toml");
+        std::fs::write(
+            &p,
+            "[topics.rust]\ndescription = \"Rust only\"\n[[sources]]\nname = \"hn\"\nkind = \"hackernews\"\n",
+        )
+        .unwrap();
+        let c = Config::load(Some(&p)).unwrap();
+        assert_eq!(c.topics.len(), 1);
+        assert_eq!(c.sources.len(), 1);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn loads_defaults() {

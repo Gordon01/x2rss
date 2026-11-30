@@ -3,6 +3,7 @@ mod config;
 mod digest;
 mod fetch;
 mod probe;
+mod serve;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -83,6 +84,12 @@ enum Command {
     },
     /// Rewrite the feeds from stored digests.
     Render,
+    /// Serve the Atom feeds, OPML index, and health check.
+    Serve {
+        /// Address to listen on.
+        #[arg(long, default_value = "0.0.0.0:7337")]
+        listen: String,
+    },
     /// Show the status of recent source runs.
     Sources,
 }
@@ -205,6 +212,10 @@ async fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         }
         Command::Render => {
             digest::render(&open_store()?, &config, &feeds_dir)?;
+            Ok(ExitCode::SUCCESS)
+        }
+        Command::Serve { listen } => {
+            serve::serve(&feeds_dir, &listen).await?;
             Ok(ExitCode::SUCCESS)
         }
         Command::Sources => {
